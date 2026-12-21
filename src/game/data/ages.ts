@@ -1,0 +1,93 @@
+import type { AgeDef } from '../types';
+
+export const AGES: readonly AgeDef[] = [
+  {
+    index: 0, id: 'settlers', name: 'Siedlerzeit', tagline: 'Ein Feuer, ein paar Zelte, ein Traum.',
+    description: 'Eine Handvoll Siedler hat das Grüne Tal erreicht. Alles muss mit eigenen Händen geschaffen werden.',
+    requirements: [], cost: {}, effects: [], highlights: [],
+  },
+  {
+    index: 1, id: 'village', name: 'Dorfzeitalter', tagline: 'Aus Zelten werden Häuser.',
+    description: 'Die Siedlung hat Bestand. Handwerker lassen sich nieder, und auf dem Platz wird gehandelt.',
+    requirements: [
+      { metric: 'building.level.townhall', min: 2 },
+      { metric: 'pop', min: 12 },
+      { metric: 'building.total', min: 8 },
+    ],
+    cost: { wood: 200, stone: 150, food: 100 },
+    effects: [{ mod: 'prod.all', add: 0.1 }],
+    highlights: ['Sägewerk und Steinmetz', 'Marktplatz und Handel', 'Bibliothek und Forschung', 'Kapelle und Wachturm'],
+  },
+  {
+    index: 2, id: 'medieval', name: 'Mittelalter', tagline: 'Hammer, Amboss und Mühlrad.',
+    description: 'Erz wird verhüttet, Korn gemahlen und Tuch gewebt. Hinter dem Wald warten unbekannte Lande.',
+    requirements: [
+      { metric: 'building.level.townhall', min: 4 },
+      { metric: 'pop', min: 45 },
+      { metric: 'tech.total', min: 4 },
+      { metric: 'building.count.sawmill', min: 1 },
+      { metric: 'building.count.stonemason', min: 1 },
+    ],
+    cost: { gold: 600, planks: 260, bricks: 220, food: 500 },
+    effects: [{ mod: 'prod.all', add: 0.15 }, { mod: 'pop.cap', add: 0.05 }],
+    highlights: ['Mine, Schmelzofen und Schmiede', 'Mühle, Bäckerei und Viehhof', 'Kaserne und erste Truppen', 'Erkundung neuer Regionen'],
+  },
+  {
+    index: 3, id: 'trade', name: 'Handelszeitalter', tagline: 'Karawanen am Horizont.',
+    description: 'Die Straßen des Reiches füllen sich. Fremde Fürsten schicken Gesandte, Kaufleute eröffnen Kontore.',
+    requirements: [
+      { metric: 'building.level.townhall', min: 6 },
+      { metric: 'pop', min: 140 },
+      { metric: 'tech.total', min: 14 },
+      { metric: 'region.claimed', min: 1 },
+      { metric: 'counter.produced.tools', min: 80 },
+    ],
+    cost: { gold: 4000, bricks: 1200, iron: 220, cloth: 220, tools: 60 },
+    effects: [{ mod: 'prod.all', add: 0.2 }, { mod: 'trade.sell', add: 0.05 }],
+    highlights: ['Handelshaus und Handelsrouten', 'Bank, Akademie und Botschaft', 'Glashütte und Marmor', 'Diplomatie mit fremden Reichen'],
+  },
+  {
+    index: 4, id: 'kingdom', name: 'Königreich', tagline: 'Eine Krone für das Tal.',
+    description: 'Die Stände rufen dich zur Königin oder zum König aus. Ein Schloss soll die Hauptstadt krönen.',
+    requirements: [
+      { metric: 'building.level.townhall', min: 8 },
+      { metric: 'pop', min: 420 },
+      { metric: 'tech.total', min: 27 },
+      { metric: 'region.claimed', min: 3 },
+      { metric: 'counter.traded.gold', min: 15000 },
+      { metric: 'happiness', min: 50 },
+    ],
+    cost: { gold: 40000, bricks: 6000, glass: 900, tools: 400, marble: 120, books: 60 },
+    effects: [{ mod: 'prod.all', add: 0.25 }, { mod: 'pop.cap', add: 0.1 }, { mod: 'happiness.flat', add: 2 }],
+    highlights: ['Schloss und Schatzkammer', 'Kathedrale und Universität', 'Silber und Gold aus tiefen Minen', 'Dynastie und Vermächtnis'],
+  },
+  {
+    index: 5, id: 'empire', name: 'Imperium', tagline: 'Die Sonne geht über deinen Grenzen nicht unter.',
+    description: 'Provinzen, Flotten und Gelehrte dienen einer Krone. Im Hochland erwacht uralte Magie.',
+    requirements: [
+      { metric: 'building.level.castle', min: 3 },
+      { metric: 'pop', min: 1100 },
+      { metric: 'tech.total', min: 42 },
+      { metric: 'region.claimed', min: 5 },
+      { metric: 'army.power', min: 1200 },
+    ],
+    cost: { gold: 350000, marble: 1200, silver: 350, tools: 2500, weapons: 500, books: 400 },
+    effects: [{ mod: 'prod.all', add: 0.3 }, { mod: 'research.speed', add: 0.2 }],
+    highlights: ['Alchemielabor und Magierturm', 'Observatorium', 'Weltwunder', 'Magisches Hochland und Ruinen'],
+  },
+  {
+    index: 6, id: 'golden', name: 'Goldenes Zeitalter', tagline: 'Man wird sich an diese Tage erinnern.',
+    description: 'Kunst, Wissen und Wohlstand blühen wie nie zuvor. Was du jetzt baust, bleibt für immer.',
+    requirements: [
+      { metric: 'building.level.castle', min: 6 },
+      { metric: 'pop', min: 2600 },
+      { metric: 'tech.total', min: 56 },
+      { metric: 'region.claimed', min: 7 },
+      { metric: 'wonder.stages', min: 3 },
+      { metric: 'happiness', min: 65 },
+    ],
+    cost: { gold: 3000000, marble: 9000, gold_bars: 1200, jewelry: 150, crystals: 250, artifacts: 40 },
+    effects: [{ mod: 'prod.all', add: 0.5 }, { mod: 'happiness.flat', add: 5 }, { mod: 'legacy.gain', add: 0.25 }],
+    highlights: ['Adelsresidenzen', 'Ruhmesprojekte ohne Ende', 'Höchste Ausbaustufen', '25 % mehr Vermächtnispunkte'],
+  },
+];

@@ -1,0 +1,54 @@
+:root {
+  /* Nacht und Holz: Rahmen der Spielwelt */
+  --night: #1b1626;
+  --night-2: #261f36;
+  --night-3: #352c4a;
+  --wood-dark: #3a2418;
+  --wood: #5c3a24;
+  --wood-light: #8a5a36;
+  --wood-shine: #b57f4e;
+  /* Pergament: Inhalte */
+  --paper: #f1e3c2;
+  --paper-2: #e6d3a8;
+  --paper-3: #d6bd88;
+  --paper-line: #c0a26b;
+  --ink: #38241a;
+  --ink-2: #6a4c36;
+  --ink-3: #86694c;
+  /* Akzente */
+  --gold: #e9b949;
+  --gold-light: #ffe08a;
+  --gold-dark: #9a6a1c;
+  --green: #5b9a45;
+  --green-light: #8fcb63;
+  --green-dark: #2f5f2b;
+  --red: #c4483b;
+  --red-light: #ee8067;
+  --red-dark: #74241f;
+  --blue: #3f74b5;
+  --blue-light: #7fb2e6;
+  --blue-dark: #234672;
+  --purple: #7a559e;
+  --purple-light: #b792dc;
+  /* Textfarben auf Pergament mit ausreichendem Kontrast */
+  --good-ink: #2f6a26;
+  --bad-ink: #a22f24;
+  /* Seltenheit */
+  --rarity-common: #8d8273;
+  --rarity-uncommon: #4f9150;
+  --rarity-rare: #3f74b5;
+  --rarity-epic: #8a55b5;
+  --rarity-legendary: #d08a21;
+
+  --px: 3px;
+  --font-title: 'Realm Pixel', 'Trebuchet MS', sans-serif;
+  --font-body: 'Alegreya Sans', 'Avenir Next', 'Segoe UI', sans-serif;
+
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --topbar-h: 56px;
+  --nav-h: 62px;
+  --ease-out: cubic-bezier(0.2, 0.9, 0.3, 1);
+}

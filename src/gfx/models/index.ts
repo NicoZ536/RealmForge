@@ -37,8 +37,8 @@ function fallback(type: BuildingTypeId): BuildingModel {
 export const modelFor = (type: BuildingTypeId): BuildingModel => MODELS[type] ?? fallback(type);
 
 /** Gerüst mit wachsendem Rohbau; `progress` 0..1. */
-export function constructionModel(type: BuildingTypeId, tier: Tier, progress: number): Voxels {
-  const full = modelFor(type).build({ tier, frame: 0 });
+export function constructionModel(type: BuildingTypeId, tier: Tier, progress: number, variant = 0): Voxels {
+  const full = modelFor(type).build({ tier, frame: 0, variant });
   const top = full.height();
   const cut = Math.max(2, Math.floor(top * Math.min(1, 0.12 + progress * 0.88)));
   const m = full.clip(cut);

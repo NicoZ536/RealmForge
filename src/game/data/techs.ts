@@ -1,3 +1,189 @@
-import type { TechDef } from '../types';
-export const TECHS: readonly TechDef[] = [];
-export const TECH_MAP: Record<string, TechDef | undefined> = Object.fromEntries(TECHS.map((t) => [t.id, t]));
+import type { AgeIndex, Cost, Effect, ModKey, TechBranch, TechDef } from '../types';
+
+const e = (mod: ModKey, add: number): Effect => ({ mod, add });
+
+/** Legt eine Technologie an; die Dauer wird in Minuten bei Forschungstempo 1 angegeben. */
+const t = (
+  branch: TechBranch, id: string, name: string, age: AgeIndex, row: number, col: TechDef['col'], minutes: number,
+  prereqs: string[], cost: Cost, effects: Effect[], description: string, unlocks?: string[],
+): TechDef => ({
+  id, name, branch, age, row, col, prereqs, cost, effects, description, time: Math.round(minutes * 60), ...(unlocks ? { unlocks } : {}),
+});
+
+export const TECH_BRANCH_NAMES: Record<TechBranch, string> = {
+  agriculture: 'Landwirtschaft', mining: 'Bergbau', crafting: 'Handwerk', economy: 'Wirtschaft',
+  administration: 'Verwaltung', military: 'Militär', science: 'Wissenschaft',
+};
+export const TECH_BRANCHES: readonly TechBranch[] = ['agriculture', 'mining', 'crafting', 'economy', 'administration', 'military', 'science'];
+
+/**
+ * Sieben Zweige auf je drei Spalten. Voraussetzungen stehen immer in einer höheren Zeile
+ * (kleinerer Zeilenindex), auch wenn sie aus einem anderen Zweig stammen.
+ */
+export const TECHS: readonly TechDef[] = [
+  // ═════════ Landwirtschaft ═════════
+  t('agriculture', 'flax', 'Flachsanbau', 1, 0, 0, 1.5, [], { gold: 40, wood: 80 }, [e('gather.fiber', 0.25)],
+    'Blau blühende Felder, zähe Halme: Aus Flachs wird das Garn, aus dem Dörfer ihre Kleider nähen.', ['Rezept „Flachs anbauen“ für Farmen']),
+  t('agriculture', 'crop_rotation', 'Dreifelderwirtschaft', 1, 0, 1, 2, [], { gold: 50, wood: 60, food: 80 }, [e('prod.building.farm', 0.15)],
+    'Ein Feld trägt Korn, eines Bohnen, eines darf schlafen. Der Boden dankt es mit vollen Körben.'),
+  t('agriculture', 'sheep_breeding', 'Schafzucht', 2, 1, 0, 8, ['flax'], { gold: 260, planks: 90, grain: 150 }, [e('prod.building.livestock', 0.1)],
+    'Dickes Vlies statt dünner Beine. Die Herden im Tal liefern endlich Wolle, die den Namen verdient.', ['Rezept „Schafe scheren“ für Viehhöfe']),
+  t('agriculture', 'irrigation', 'Bewässerungsgräben', 2, 1, 1, 10, ['crop_rotation'], { gold: 300, stone: 250, planks: 80 }, [e('prod.building.well', 0.25), e('prod.res.food', 0.1)],
+    'Schmale Gräben leiten das Bachwasser bis zur letzten Ackerfurche. Auch die Brunnen führen nun mehr.'),
+  t('agriculture', 'heavy_plow', 'Eiserner Räderpflug', 3, 2, 1, 30, ['irrigation'], { gold: 1800, iron: 120, tools: 40 }, [e('prod.building.farm', 0.25), e('prod.building.r_grand_farm', 0.15)],
+    'Wo der alte Hakenpflug nur kratzte, wendet diese Schar die schwere Erde um, tief und mühelos.'),
+  t('agriculture', 'herbal_medicine', 'Heilkräuterkunde', 3, 2, 0, 35, ['sheep_breeding'], { gold: 2000, glass: 60, rare_herbs: 20 }, [e('prod.building.healer', 0.15), e('happiness.health', 1)],
+    'Mondblatt gegen Fieber, Silberfarn gegen schlechte Träume. Die Heiler schreiben zum ersten Mal auf, was wirklich hilft.', ['Rezept „Tränke brauen“ für Heilerhäuser']),
+  t('agriculture', 'confectionery', 'Zuckerbäckerei', 4, 3, 1, 75, ['heavy_plow'], { gold: 11000, bread: 400, tools: 180 }, [e('prod.building.bakery', 0.2), e('happiness.food', 1)],
+    'Honig, Nüsse und ein Hauch Übermut. Wer diese Festkuchen kostet, vergisst sogar die Steuern.', ['Rezept „Festkuchen backen“ für Bäckereien']),
+  t('agriculture', 'botanical_gardens', 'Botanische Gärten', 4, 3, 0, 100, ['herbal_medicine'], { gold: 14000, glass: 450, rare_herbs: 80 }, [e('prod.res.rare_herbs', 0.35), e('prod.building.r_vineyard', 0.2)],
+    'Unter Glas gedeiht, was sonst nur in fremden Tälern wächst. Einige Pflanzen beißen. Bitte Abstand halten.'),
+  t('agriculture', 'terrace_farming', 'Terrassenfelder', 5, 4, 1, 220, ['confectionery', 'botanical_gardens'], { gold: 75000, stone: 9000, tools: 1200 }, [e('prod.res.food', 0.35), e('prod.res.grain', 0.25), e('pop.growth', 0.2)],
+    'Stufe um Stufe steigen die Äcker den Hang hinauf. Wo früher Ziegen kletterten, wogt heute der Weizen.'),
+  t('agriculture', 'cornucopia', 'Füllhorn', 6, 5, 1, 360, ['terrace_farming'], { gold: 450000, essence: 60, bread: 6000 }, [e('prod.res.food', 0.5), e('happiness.food', 3), e('pop.cap', 0.05)],
+    'Ein Tropfen Essenz je Feld, ein Lied zur Aussaat. Hunger ist nur noch ein Wort aus alten Geschichten.'),
+
+  // ═════════ Bergbau ═════════
+  t('mining', 'wedge_and_lever', 'Keil und Hebel', 1, 0, 0, 1.5, [], { gold: 40, wood: 90 }, [e('prod.building.quarry', 0.15), e('gather.stone', 0.25)],
+    'Ein trockener Holzkeil, etwas Wasser, ein wenig Geduld. Dann spaltet sich der Fels fast von allein.'),
+  t('mining', 'open_pits', 'Abgestützte Gruben', 1, 0, 2, 2, [], { gold: 50, wood: 100, stone: 60 }, [e('prod.building.claypit', 0.2), e('gather.clay', 0.25)],
+    'Bohlenwände halten den nassen Hang zurück. Die Lehmstecher graben tiefer und behalten beide Stiefel.'),
+  t('mining', 'charcoal', 'Köhlerei', 2, 1, 0, 7, ['wedge_and_lever'], { gold: 200, wood: 350, clay: 120 }, [e('prod.res.coal', 0.15)],
+    'Drei Tage schwelt der Meiler, bewacht von rußigen Gestalten. Danach brennt jeder Ofen heißer.', ['Rezept „Holzkohle meilern“ für Holzfällerlager']),
+  t('mining', 'shaft_timbering', 'Stollenzimmerung', 2, 1, 1, 12, ['wedge_and_lever', 'open_pits'], { gold: 350, planks: 200, iron: 30 }, [e('prod.building.mine', 0.2)],
+    'Türstock, Kappe, Verzug: Mit gutem Holz über dem Kopf singt der Bergmann gleich viel lauter.'),
+  t('mining', 'copper_mining', 'Kupferbergbau', 2, 1, 2, 9, ['open_pits'], { gold: 280, planks: 120, tools: 8 }, [e('prod.res.copper_ore', 0.1)],
+    'Das grüne Schimmern im Gestein ist kein Moos. Ragnar hat zur Sicherheit daran geleckt.', ['Rezepte „Kupfererz fördern“ und „Kupfer schmelzen“']),
+  t('mining', 'blast_furnace', 'Hochofen', 3, 2, 0, 45, ['charcoal', 'shaft_timbering'], { gold: 2600, bricks: 500, iron: 150 }, [e('prod.building.smelter', 0.3), e('input.building.smelter', -0.1)],
+    'Blasebälge, groß wie Ochsenkarren, treiben die Glut an. Das Eisen fließt wie roter Honig.'),
+  t('mining', 'marble_cutting', 'Marmorschnitt', 3, 2, 2, 40, ['shaft_timbering', 'copper_mining'], { gold: 2400, tools: 60, copper: 80 }, [e('prod.building.r_marble_quarry', 0.15)],
+    'Kupfersägen, feuchter Sand und sehr ruhige Hände lösen weiße Blöcke aus dem Berg, ohne dass ein einziger springt.', ['Rezept „Marmor schneiden“ für Steinbrüche']),
+  t('mining', 'deep_mining', 'Tiefbau', 4, 3, 0, 90, ['blast_furnace'], { gold: 13000, planks: 2200, tools: 220 }, [e('prod.building.mine', 0.25), e('prod.cat.regional', 0.05)],
+    'Hundert Leitern tief, wo selbst das Echo müde wird, glänzen bleiche Silberadern.', ['Rezepte „Silbererz fördern“ und „Silber schmelzen“']),
+  t('mining', 'gold_veins', 'Goldadern', 4, 3, 2, 120, ['marble_cutting', 'blast_furnace'], { gold: 16000, copper: 500, tools: 260 }, [e('prod.res.gold_ore', 0.15)],
+    'Quarz mit feinen Fäden aus Licht. Ab heute werden die Bergleute am Ausgang freundlich durchsucht.', ['Rezepte „Golderz fördern“ und „Gold schmelzen“']),
+  t('mining', 'crystal_resonance', 'Kristallklang', 5, 4, 1, 260, ['deep_mining', 'gold_veins'], { gold: 95000, silver: 120, books: 200 }, [e('prod.res.crystals', 0.25), e('prod.res.gems', 0.25), e('prod.cat.regional', 0.1)],
+    'Schlägt man die Stimmgabel an, antwortet der Berg. Man muss nur noch dort graben, wo er singt.'),
+  t('mining', 'mountain_heart', 'Herz des Berges', 6, 5, 1, 420, ['crystal_resonance'], { gold: 600000, crystals: 180, tools: 6000 }, [e('prod.building.mine', 0.5), e('prod.building.quarry', 0.4), e('prod.cat.regional', 0.2)],
+    'Ganz unten schlägt etwas, langsam und warm. Seit die Bergleute es grüßen, gibt der Fels freiwillig.'),
+
+  // ═════════ Handwerk ═════════
+  t('crafting', 'saw_blades', 'Geschränkte Sägen', 1, 0, 0, 1, [], { gold: 30, wood: 100 }, [e('prod.building.lumberjack', 0.15), e('prod.building.sawmill', 0.1), e('gather.wood', 0.25)],
+    'Jeder zweite Zahn ein wenig nach links gebogen. So einfach, und doch klemmt nie wieder ein Blatt.'),
+  t('crafting', 'kiln_firing', 'Brennkunst', 1, 0, 2, 2.5, [], { gold: 60, clay: 100, wood: 80 }, [e('prod.building.stonemason', 0.2)],
+    'Zu kühl, und der Ziegel bröselt. Zu heiß, und er platzt. Die Brenner lernen, die Farbe der Glut zu lesen.'),
+  t('crafting', 'loom', 'Trittwebstuhl', 2, 1, 0, 8, ['saw_blades'], { gold: 240, planks: 140, fiber: 100 }, [e('prod.building.weaver', 0.2), e('prod.building.tannery', 0.1)],
+    'Die Füße heben die Fäden, die Hände werfen das Schiffchen. Aus Stunden werden Ellen.'),
+  t('crafting', 'toolmaking', 'Werkzeugmacherei', 2, 1, 2, 14, ['kiln_firing'], { gold: 380, iron: 50, planks: 120 }, [e('prod.res.tools', 0.25), e('gather.all', 0.1)],
+    'Ragnar verschenkt keine Hämmer mehr, er stimmt sie ab: auf jede Hand, jeden Schlag, jedes Gewerk.'),
+  t('crafting', 'bookbinding', 'Buchbinderei', 3, 2, 0, 35, ['loom', 'writing'], { gold: 1900, leather: 60, cloth: 80 }, [e('prod.res.books', 0.15)],
+    'Lagen heften, Deckel beziehen, Rücken leimen. Lose Blätter verwehen, Bücher bleiben.', ['Rezept „Bücher kopieren“ für die Bibliothek']),
+  t('crafting', 'weaponsmithing', 'Waffenschmiede', 3, 2, 2, 45, ['toolmaking'], { gold: 2500, iron: 200, leather: 50 }, [e('prod.res.weapons', 0.15), e('military.attack', 0.05)],
+    'Aus Pflugscharen werden Klingen. Ragnar seufzt dabei, aber seine Schneiden halten Schwüre.', ['Rezept „Waffen schmieden“ für Schmieden']),
+  t('crafting', 'dyeing', 'Färberkunst', 4, 3, 0, 80, ['bookbinding'], { gold: 10000, cloth: 450, rare_herbs: 60 }, [e('prod.building.weaver', 0.2), e('happiness.flat', 0.5)],
+    'Krapprot, Waidblau und ein Purpur, für das Fürsten Kriege verschieben. Die Hände der Färber werden nie wieder sauber.', ['Rezept „Feines Tuch weben“ für Webereien']),
+  t('crafting', 'master_craftsmen', 'Meisterprüfung', 4, 3, 2, 130, ['weaponsmithing'], { gold: 18000, tools: 300, books: 50 }, [e('worker.efficiency', 0.08), e('prod.cat.processing', 0.1)],
+    'Wer Meister werden will, legt ein Werkstück vor. Die Zunft prüft streng, sogar die Unterseite.'),
+  t('crafting', 'goldsmithing', 'Goldschmiedekunst', 5, 4, 0, 210, ['dyeing', 'gold_veins'], { gold: 80000, gold_bars: 60, silver: 90 }, [e('prod.res.jewelry', 0.15), e('trade.sell', 0.03)],
+    'Filigran wie Spinnweb, schwer wie ein Versprechen. An den Höfen fragt man bereits nach dem Namen des Meisters.', ['Rezept „Schmuck fertigen“ für Schmieden']),
+  t('crafting', 'manufactory', 'Manufakturen', 5, 4, 2, 280, ['master_craftsmen'], { gold: 110000, tools: 2200, iron: 3000 }, [e('prod.cat.processing', 0.25), e('input.all', -0.05)],
+    'Zwanzig Hände, zwanzig Handgriffe, ein Werkstück. Was einst eine Woche dauerte, ist nun vor der Mittagsglocke fertig.'),
+  t('crafting', 'magnum_opus', 'Magnum Opus', 6, 5, 1, 480, ['goldsmithing', 'manufactory'], { gold: 700000, jewelry: 80, tools: 8000 }, [e('prod.cat.processing', 0.4), e('worker.efficiency', 0.1), e('input.all', -0.1)],
+    'Jede Zunft fertigt ihr größtes Werk und verrät danach, wie es gelang. Aus Geheimnissen wird Größe.'),
+
+  // ═════════ Wirtschaft ═════════
+  t('economy', 'market_law', 'Marktordnung', 1, 0, 0, 1.5, [], { gold: 50, planks: 20 }, [e('trade.sell', 0.05), e('prod.res.gold', 0.1)],
+    'Gleiche Elle, gleiches Gewicht, und wer den Daumen auf die Waage legt, zahlt eine Runde. So gefällt das Yseult.'),
+  t('economy', 'storekeeping', 'Vorratshaltung', 1, 0, 2, 2, [], { gold: 60, wood: 120, planks: 25 }, [e('storage.all', 0.15)],
+    'Regale bis unter das Dach, Kerbhölzer an jeder Tür und eine Katze mit fester Anstellung.'),
+  t('economy', 'coinage', 'Münzprägung', 2, 1, 0, 12, ['market_law'], { gold: 450, copper_ore: 60, planks: 80 }, [e('tax.income', 0.1), e('prod.res.gold', 0.1)],
+    'Dein Gesicht auf jeder Münze. Mathilda findet die Nase zu groß, die Händler finden das Geld wunderbar.'),
+  t('economy', 'freight_wagons', 'Frachtwagen', 2, 1, 2, 10, ['storekeeping'], { gold: 320, planks: 220, iron: 40 }, [e('trade.capacity', 0.25), e('storage.cat.raw', 0.2)],
+    'Eisenbeschlagene Räder und vier geduldige Ochsen tragen mehr als vierzig Rücken.'),
+  t('economy', 'banking', 'Bankwesen', 3, 2, 0, 40, ['coinage'], { gold: 3500, iron: 80, planks: 400 }, [e('storage.res.gold', 0.15), e('tax.income', 0.05)],
+    'Gold, das im Strumpf liegt, langweilt sich. Yseult kennt Orte, an denen es arbeiten darf.', ['Gebäude „Bank“']),
+  t('economy', 'seafaring', 'Seefahrt', 3, 2, 2, 50, ['freight_wagons', 'cartography'], { gold: 2800, planks: 700, cloth: 150 }, [e('trade.routes', 1), e('trade.capacity', 0.15)],
+    'Kiel, Segel und der Mut, das Ufer aus den Augen zu verlieren. Dahinter liegt eine salzige Welt voller Kunden.', ['Erkundung der Bernsteinküste', '+1 Handelsroute']),
+  t('economy', 'merchant_guilds', 'Händlergilden', 4, 3, 0, 90, ['banking'], { gold: 20000, cloth: 350, books: 40 }, [e('trade.sell', 0.05), e('trade.buy', 0.03)],
+    'Ein Eid, ein Siegel, eine gemeinsame Kasse. Aus Rivalen am Marktstand werden Partner auf allen Straßen.', ['Gebäude „Händlergilde“']),
+  t('economy', 'double_entry', 'Doppelte Buchführung', 4, 3, 2, 110, ['banking', 'seafaring'], { gold: 15000, books: 70, glass: 250 }, [e('upkeep', -0.15), e('tax.income', 0.1), e('storage.all', 0.1)],
+    'Jede Münze steht nun zweimal im Buch: woher sie kam und wohin sie ging. Drei Verwalter kündigten am selben Tag.'),
+  t('economy', 'letters_of_credit', 'Wechselbriefe', 5, 4, 0, 200, ['merchant_guilds', 'double_entry'], { gold: 130000, books: 220, silver: 80 }, [e('trade.routes', 1), e('trade.buy', 0.04), e('trade.sell', 0.04)],
+    'Ein Blatt Papier, das am anderen Ende der Welt in Gold verwandelt wird. Räuber sind enttäuscht, Händler begeistert.', ['+1 Handelsroute']),
+  t('economy', 'grand_depots', 'Reichsspeicher', 5, 4, 2, 230, ['double_entry'], { gold: 70000, bricks: 9000, iron: 1800 }, [e('storage.all', 0.3), e('storage.cat.rare', 0.2)],
+    'Hallen, in denen es ein eigenes Wetter gibt. Wer hier etwas verlegt, verlegt es gründlich.'),
+  t('economy', 'golden_roads', 'Goldene Straßen', 6, 5, 1, 390, ['letters_of_credit', 'grand_depots'], { gold: 800000, gold_bars: 400, marble: 1800 }, [e('trade.routes', 1), e('trade.sell', 0.1), e('prod.res.gold', 0.3)],
+    'Von der Eisküste bis zur Wüste reist man auf deinem Pflaster, übernachtet in deinen Herbergen und zahlt mit deiner Münze.', ['+1 Handelsroute']),
+
+  // ═════════ Verwaltung ═════════
+  t('administration', 'village_council', 'Dorfrat', 1, 0, 0, 1, [], { gold: 30, food: 80 }, [e('happiness.flat', 1), e('build.speed', 0.1)],
+    'Sechs Stühle, ein Tisch, unzählige Meinungen. Aber am Ende packt jeder mit an, der mitreden durfte.'),
+  t('administration', 'town_planning', 'Parzellen und Fluchten', 1, 0, 2, 3, [], { gold: 80, planks: 30, stone: 100 }, [e('pop.cap', 0.08)],
+    'Baumeister Odo spannt Schnüre durch das halbe Dorf. Danach passen zwei Häuser hin, wo vorher eines stand.'),
+  t('administration', 'cartography', 'Kartografie', 2, 1, 0, 10, ['village_council', 'writing'], { gold: 300, leather: 15, planks: 80 }, [e('expedition.speed', 0.1)],
+    'Jägerin Runa läuft, Bruder Anselm zeichnet. Hinter dem letzten Hügel steht jetzt kein Drache mehr auf der Karte, sondern ein Wald.', ['Erkundung des Grauen Gebirges']),
+  t('administration', 'stewardship', 'Vogtei', 2, 1, 2, 15, ['village_council', 'town_planning'], { gold: 400, planks: 150, cloth: 30 }, [e('feature.autoAssign', 1), e('worker.efficiency', 0.03)],
+    'Vogtin Mathilda bekommt endlich Gehilfen. Wer morgens noch keine Arbeit hat, hat spätestens zur zweiten Glocke eine.', ['Vögte verteilen freie Bewohner automatisch']),
+  t('administration', 'master_builders', 'Bauhütte', 3, 2, 1, 55, ['stewardship'], { gold: 3000, bricks: 600, tools: 80 }, [e('build.slots', 1), e('build.speed', 0.1)],
+    'Steinmetze, Zimmerleute und Seiler unter einem Dach, geführt von Odo und seinem unerbittlichen Lot.', ['+1 Bautrupp']),
+  t('administration', 'relay_riders', 'Postreiter', 3, 2, 0, 30, ['cartography'], { gold: 1600, leather: 70, grain: 600 }, [e('offline.cap', 2), e('trade.capacity', 0.1)],
+    'Frische Pferde alle zwanzig Meilen. Auch wenn du fern bist, erreichen deine Befehle jeden Hof.', ['+2 Stunden Offline-Fortschritt']),
+  t('administration', 'civic_law', 'Stadtrecht', 4, 3, 0, 100, ['relay_riders'], { gold: 15000, books: 60, cloth: 300 }, [e('pop.cap', 0.12), e('happiness.taxes', 2), e('wages', -0.1)],
+    'Stadtluft macht frei. Verbrieft, besiegelt und an jede Tür genagelt, damit es auch der Letzte glaubt.'),
+  t('administration', 'sacred_architecture', 'Sakralbaukunst', 4, 3, 1, 150, ['master_builders', 'marble_cutting'], { gold: 20000, marble: 70, glass: 400 }, [e('happiness.religion', 1), e('build.cost', -0.04)],
+    'Spitzbögen fangen das Gewicht, Fenster fangen das Licht. Odo weint ein wenig, behauptet aber, es sei der Staub.', ['Gebäude „Kathedrale“']),
+  t('administration', 'provincial_administration', 'Provinzverwaltung', 5, 4, 0, 240, ['civic_law'], { gold: 100000, books: 260, cloth: 1500 }, [e('offline.cap', 2), e('pop.cap', 0.12), e('upkeep', -0.1)],
+    'Statthalter führen die Geschäfte weiter, während der Thron leer steht. Mathilda liest trotzdem jeden Bericht. Zweimal.', ['+2 Stunden Offline-Fortschritt']),
+  t('administration', 'grand_design', 'Großer Entwurf', 5, 4, 1, 330, ['sacred_architecture'], { gold: 150000, marble: 500, books: 300 }, [e('build.slots', 1), e('build.speed', 0.15)],
+    'Odo entrollt einen Plan, der über drei Tische reicht. Dann holt er noch einen vierten Tisch.', ['Gebäude „Weltwunder“', '+1 Bautrupp']),
+  t('administration', 'golden_bull', 'Goldene Bulle', 6, 5, 1, 450, ['provincial_administration', 'grand_design'], { gold: 650000, gold_bars: 350, books: 1200 }, [e('happiness.flat', 3), e('pop.cap', 0.2), e('legacy.gain', 0.1)],
+    'Ein Gesetzbuch mit goldenem Siegel, vor dem Bauern und Fürsten gleich viel gelten. Es soll tausend Jahre halten.'),
+
+  // ═════════ Militär ═════════
+  t('military', 'watch_fires', 'Wachfeuer', 1, 0, 1, 1.5, [], { gold: 40, wood: 120, stone: 50 }, [e('security.flat', 6), e('military.defense', 0.05)],
+    'Ein Feuer auf dem Hügel, ein zweites am Fluss. Wer nachts etwas anderes als Schlaf im Sinn hat, wird gesehen.'),
+  t('military', 'formation_training', 'Formationsdrill', 2, 1, 0, 9, ['watch_fires'], { gold: 280, planks: 100, leather: 15 }, [e('military.defense', 0.08), e('military.recruitSpeed', 0.1)],
+    '„Schild an Schild! Und Gerwin sagt nicht zweimal, wo links ist!“ Nach drei Wochen weiß es jeder.', ['Speerträger']),
+  t('military', 'archery', 'Bogenschule', 2, 1, 2, 12, ['watch_fires'], { gold: 320, planks: 150, fiber: 120 }, [e('military.attack', 0.08), e('prod.building.hunter', 0.15)],
+    'Runa stellt Strohscheiben auf und Kürbisse obendrauf. Wer den Kürbis trifft, darf ihn behalten.', ['Bogenschützen']),
+  t('military', 'fortification', 'Festungsbau', 3, 2, 0, 45, ['formation_training'], { gold: 2600, stone: 900, bricks: 400 }, [e('military.defense', 0.15), e('security.flat', 25), e('build.speed', 0.05)],
+    'Zinnen, Pechnasen und ein Tor, das man auch dann noch schließen kann, wenn es eilt.'),
+  t('military', 'supply_lines', 'Nachschubwege', 3, 2, 2, 35, ['archery', 'formation_training'], { gold: 2000, leather: 80, tools: 40 }, [e('expedition.speed', 0.15), e('expedition.loot', 0.1), e('military.upkeep', -0.1)],
+    'Ein Heer marschiert auf seinem Magen. Hauptmann Gerwin hat dafür jetzt eine eigene Abteilung. Sie riecht nach Speck.'),
+  t('military', 'chivalry', 'Ritterlichkeit', 4, 3, 0, 120, ['fortification', 'weaponsmithing'], { gold: 18000, weapons: 90, cloth: 250 }, [e('military.attack', 0.12), e('diplomacy.gain', 0.1)],
+    'Drei Eide, ein Schwertschlag auf die Schulter. Aus Söhnen von Schmieden und Bauern werden Ritter der Krone.', ['Ritter']),
+  t('military', 'desert_survival', 'Wüstenkunde', 4, 3, 2, 85, ['supply_lines', 'herbal_medicine'], { gold: 12000, medicine: 60, leather: 220 }, [e('expedition.loot', 0.1), e('expedition.speed', 0.1)],
+    'Reise nachts, trinke langsam, traue keinem See, der flimmert. Runa hat alle drei Regeln auf die harte Tour gelernt.', ['Erkundung der Glutwüste']),
+  t('military', 'siegecraft', 'Belagerungskunst', 5, 4, 2, 240, ['desert_survival'], { gold: 90000, tools: 1500, weapons: 350 }, [e('military.attack', 0.18), e('expedition.loot', 0.15)],
+    'Ein Tribock wirft Steine, Kühe und gelegentlich auch Friedensangebote über jede Mauer der bekannten Welt.'),
+  t('military', 'battle_magic', 'Kampfmagie', 5, 5, 1, 320, ['chivalry', 'runology'], { gold: 140000, crystals: 25, books: 300 }, [e('military.attack', 0.12), e('military.defense', 0.12)],
+    'Theodora nennt es angewandte Theorie. Gerwin nennt es: „Alle Mann hinter die Zauberin!“', ['Kampfmagier']),
+  t('military', 'eternal_guard', 'Ewige Garde', 6, 6, 1, 420, ['siegecraft', 'battle_magic'], { gold: 550000, weapons: 3000, crystals: 150 }, [e('military.attack', 0.25), e('military.defense', 0.25), e('military.recruitSpeed', 0.25), e('security.flat', 400)],
+    'Sie schlafen im Wechsel, sie schwören auf Lebenszeit, und ihre Rüstungen summen leise im Dunkeln.'),
+
+  // ═════════ Wissenschaft ═════════
+  t('science', 'writing', 'Schriftkunde', 1, 0, 1, 1, [], { gold: 30, planks: 15 }, [e('research.speed', 0.1), e('xp.gain', 0.03)],
+    'Bruder Anselm lehrt die ersten Buchstaben. Am Abend steht an jeder Scheune etwas, meistens etwas Freches.'),
+  t('science', 'arithmetic', 'Rechenkunst', 2, 1, 0, 8, ['writing'], { gold: 250, clay: 200, planks: 60 }, [e('research.cost', -0.08), e('tax.income', 0.05)],
+    'Seit jemand die Null eingeführt hat, streitet das Dorf darüber, ob man nichts wirklich zählen kann.'),
+  t('science', 'monastery_schools', 'Klosterschulen', 2, 1, 2, 18, ['writing'], { gold: 420, bricks: 200, cloth: 40 }, [e('research.queue', 1), e('research.speed', 0.05)],
+    'Kalte Säle, heiße Debatten. Wer hier lernt, denkt schon an die nächste Frage, bevor die erste beantwortet ist.', ['+1 Platz in der Forschungsreihe']),
+  t('science', 'optics', 'Linsenschliff', 3, 2, 1, 40, ['arithmetic', 'monastery_schools'], { gold: 2200, glass: 90, copper: 60 }, [e('research.speed', 0.1), e('prod.building.glassworks', 0.2)],
+    'Zwei Gläser hintereinander, und der Mond bekommt Berge. Anselm muss sich kurz hinsetzen.'),
+  t('science', 'scholasticism', 'Scholastik', 4, 3, 0, 110, ['optics'], { gold: 17000, books: 70, bricks: 1500 }, [e('research.queue', 1), e('research.speed', 0.08)],
+    'These, Einwand, Gegeneinwand, Mittagessen. Die Methode ist umständlich, aber sie irrt sich seltener als alle anderen.', ['Gebäude „Universität“', '+1 Platz in der Forschungsreihe']),
+  t('science', 'printing_press', 'Buchdruck', 4, 3, 2, 140, ['optics', 'bookbinding'], { gold: 22000, iron: 700, copper: 350 }, [e('prod.res.books', 0.4), e('research.cost', -0.08), e('xp.gain', 0.05)],
+    'Bleilettern, Druckerschwärze, eine alte Weinpresse. Zum ersten Mal reist ein Gedanke schneller als ein Pferd.'),
+  t('science', 'astronomy', 'Sternkunde', 5, 4, 0, 230, ['scholasticism'], { gold: 90000, glass: 2200, copper: 1200 }, [e('research.speed', 0.1), e('event.luck', 0.05)],
+    'Der Himmel ist ein Uhrwerk, und Theodora hat das Ticken gehört. Jetzt braucht sie nur noch ein größeres Rohr.', ['Gebäude „Observatorium“']),
+  t('science', 'runology', 'Runenkunde', 5, 4, 2, 190, ['scholasticism', 'printing_press'], { gold: 70000, books: 280, medicine: 250 }, [e('prod.res.artifacts', 0.2), e('expedition.loot', 0.1)],
+    'Die alten Steine waren nie Zierde. Sie waren Wegweiser, Warnungen und an einer Stelle ein Rezept für Suppe.', ['Erkundung der Ruinen von Aelthar und des Magischen Hochlands']),
+  t('science', 'arcane_theory', 'Arkane Theorie', 5, 5, 1, 300, ['astronomy', 'runology'], { gold: 130000, gems: 60, books: 350 }, [e('prod.res.essence', 0.15), e('research.speed', 0.07)],
+    'Magie folgt Regeln. Sie sind nur sehr empfindlich und wechseln bei Vollmond die Seite.', ['Gebäude „Magierturm“', 'Rezept „Kristalle züchten“']),
+  t('science', 'alchemy', 'Alchemie', 5, 5, 2, 270, ['runology', 'botanical_gardens'], { gold: 110000, rare_herbs: 250, copper: 1500 }, [e('prod.building.healer', 0.3), e('prod.res.gold_bars', 0.15)],
+    'Löse und binde, erhitze und bete. Bei jedem dritten Versuch entsteht Gold, bei jedem vierten ein neues Fenster.', ['Gebäude „Alchemielabor“', 'Rezept „Essenz destillieren“']),
+  t('science', 'philosophers_stone', 'Stein der Weisen', 6, 6, 1, 540, ['arcane_theory', 'alchemy'], { gold: 900000, artifacts: 40, essence: 90 }, [e('research.speed', 0.25), e('prod.all', 0.15), e('xp.gain', 0.1)],
+    'Er ist kleiner als erwartet, warm wie ein Ei und beantwortet jede Frage mit einer besseren.'),
+];
+
+export const TECH_MAP: Record<string, TechDef | undefined> = Object.fromEntries(TECHS.map((d) => [d.id, d]));

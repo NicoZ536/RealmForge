@@ -82,7 +82,7 @@ export function niceCeil(value: number): number {
   if (value <= 0) return 0;
   if (value < 20) return Math.ceil(value - EPS);
   const magnitude = 10 ** (Math.floor(Math.log10(value)) - 1);
-  const step = magnitude / 2;
+  const step = Math.max(1, magnitude / 2);
   return Math.ceil(value / step - EPS) * step;
 }
 

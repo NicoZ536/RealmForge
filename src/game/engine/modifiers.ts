@@ -2,6 +2,7 @@ import { ACHIEVEMENT_MAP } from '../data/achievements';
 import { AGES } from '../data/ages';
 import { BUILDING_MAP } from '../data/buildings';
 import { KINGDOM_MAP } from '../data/kingdoms';
+import { REGION } from '../data/balance-world';
 import { HERITAGE_MAP, PERK_MAP } from '../data/prestige';
 import { REGION_MAP } from '../data/regions';
 import { TALENT_MAP } from '../data/talents';
@@ -38,6 +39,7 @@ export function collectSources(state: GameState): EffectSource[] {
     if (region.status === 'claimed') push(def.name, def.effects);
     if (region.challengeDone) push(def.challenge.name, def.challenge.effects);
   }
+  push('Außenposten', REGION.outpostEffectsPerLevel, Object.values(state.regions).reduce((sum, r) => sum + r.outpost, 0));
   for (const id of Object.keys(state.kingdoms) as KingdomId[]) {
     const kingdom = state.kingdoms[id];
     if (!KINGDOM_MAP[id]) continue;

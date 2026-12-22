@@ -1,0 +1,12 @@
+/* Jersey 20 (SIL OFL): gut unterscheidbare Ziffern; size-adjust gleicht die kleine x-Höhe an. */
+@font-face {
+  font-family: 'Realm Pixel';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: block;
+  size-adjust: 122%;
+  ascent-override: 74%;
+  descent-override: 20%;
+  line-gap-override: 0%;
+  src: url('@fontsource/jersey-20/files/jersey-20-latin-400-normal.woff2') format('woff2');
+}

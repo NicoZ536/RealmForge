@@ -33,7 +33,7 @@ function tint(c: number, f: number): number {
 }
 
 function shadowed(m: Voxels, x: number, y: number, z: number): boolean {
-  for (let s = 1.4; s < 64; s += 0.8) {
+  for (let s = 1.4; s < 130; s += 0.8) {
     const pz = z + LIGHT[2] * s;
     if (pz >= m.h) return false;
     const px = Math.floor(x + LIGHT[0] * s), py = Math.floor(y + LIGHT[1] * s);

@@ -138,16 +138,19 @@ export class Voxels {
   }
 
   rotated(rot: number): Voxels {
-    let current: Voxels = this;
-    for (let r = 0; r < ((rot % 4) + 4) % 4; r++) {
-      const next = new Voxels(current.d, current.w, current.h);
-      for (let z = 0; z < current.h; z++) for (let y = 0; y < current.d; y++) for (let x = 0; x < current.w; x++) {
-        const c = current.get(x, y, z);
-        if (c) next.data[(z * next.d + x) * next.w + (current.d - 1 - y)] = c;
-      }
-      current = next;
+    const turns = ((rot % 4) + 4) % 4;
+    if (turns === 0) return this;
+    // Zwei und drei Vierteldrehungen entstehen durch Hintereinanderausführung.
+    return this.quarterTurn().rotated(turns - 1);
+  }
+
+  private quarterTurn(): Voxels {
+    const next = new Voxels(this.d, this.w, this.h);
+    for (let z = 0; z < this.h; z++) for (let y = 0; y < this.d; y++) for (let x = 0; x < this.w; x++) {
+      const c = this.get(x, y, z);
+      if (c) next.data[(z * next.d + x) * next.w + (this.d - 1 - y)] = c;
     }
-    return current;
+    return next;
   }
 
   /** Höchster belegter z-Wert + 1. */

@@ -46,7 +46,8 @@ export function cancelResearch(state: GameState, id: string): ActionResult {
   const index = state.research.queue.findIndex((q) => q.tech === id);
   if (index < 0) return fail('Keine laufende Forschung');
   // Technologien, die auf dieser aufbauen, werden mit abgebrochen.
-  for (const q of [...state.research.queue]) if (TECH_MAP[q.tech]?.prereqs.includes(id)) cancelResearch(state, q.tech);
+  const dependents = state.research.queue.filter((q) => TECH_MAP[q.tech]?.prereqs.includes(id));
+  for (const q of dependents) cancelResearch(state, q.tech);
   state.research.queue = state.research.queue.filter((q) => q.tech !== id);
   gainAll(state, techCost(state, id));
   return { ok: true, value: undefined };

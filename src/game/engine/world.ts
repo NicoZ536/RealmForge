@@ -31,7 +31,7 @@ export function riverY(x: number, seed: number): number {
 export function generateTerrain(seed: number): TerrainId[] {
   const cached = cache.get(seed);
   if (cached) return cached;
-  const tiles: TerrainId[] = new Array<TerrainId>(SIZE * SIZE).fill('grass');
+  const tiles = Array.from({ length: SIZE * SIZE }, (): TerrainId => 'grass');
   for (let y = 0; y < SIZE; y++) {
     for (let x = 0; x < SIZE; x++) {
       const i = y * SIZE + x;

@@ -8,6 +8,8 @@ export interface ModelContext {
   tier: Tier;
   /** Animationsbild 0..frames-1 (nur wenn `frames` gesetzt ist). */
   frame: number;
+  /** Spielart 0..2 für Farb- und Detailunterschiede gleicher Häuser. */
+  variant?: number;
 }
 
 export type Anchor = [x: number, y: number, z: number];

@@ -55,3 +55,13 @@ Abhängigkeitsrichtung: `ui → store → game`, `ui → gfx → game/types+data
 * `strict` TypeScript, `verbatimModuleSyntax` (→ `import type`), keine ungenutzten Bezeichner.
 * Neue Balancing-Werte gehören in `data/balance*.ts`, nie in Komponenten.
 * Keine zusätzlichen Laufzeit-Abhängigkeiten ohne triftigen Grund.
+
+## Oberfläche
+
+* `ui/App.tsx` (Phasen, Fehlergrenze, Querformat-Hinweis) → `ui/shell/GameShell.tsx` (Kopfleiste, Bildschirm, Navigation, Blätter, Dialoge) → `ui/screens`, `ui/sheets`, `ui/dialogs`, `ui/menu`.
+* Die Oberfläche importiert Laufzeitfunktionen **nur** aus `src/store/index.ts` (Kopfkommentar dort = Vertrag). Spieländerungen nur über `act(…)`.
+* `useGame()` liefert den in-place veränderten Zustand und zeichnet jede Sekunde neu. Keine Selektoren mit Objektverweisen, kein `memo()` nur auf Zustandsobjekte.
+* Bausteine aus `ui/kit` (Button, ActionButton mit Sperrgrund, Card, Section, Tabs, Sheet, Dialog, Screen, ProgressBar, CostList, Pill, Row, Stepper, Toggle, Slider, Empty, AnimatedNumber, Icon, Illustration), Klartext für Boni aus `ui/effects.tsx`, Zahlen aus `utils/format.ts`.
+* Stil: Pergamentflächen in Holzrahmen, Pixelkanten über `box-shadow`, keine runden Ecken, keine Verläufe als Dekoration, keine Emojis. Überschriften, Zahlen und Knöpfe in `--font-title` (Jersey 20), Fließtext in `--font-body` (Alegreya Sans, mind. 15 px). Eigene Stile je Bereich als CSS-Modul (`*.module.css`) mit den Tokens aus `styles/tokens.css`.
+* Berührungsflächen mindestens 44×44 px, Eingaben mit 16 px Schrift, Abstände zu den Safe Areas über `--safe-*`.
+* `tests/support/demo.ts` erzeugt Beispielreiche je Zeitalter für Tests und Bildschirmfotos.

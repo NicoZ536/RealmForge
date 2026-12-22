@@ -1,0 +1,37 @@
+import { audio } from '../audio';
+import type { Settings } from '../game/types';
+import { DEFAULT_SETTINGS, loadSettings, sanitizeSettings, saveSettings } from '../services/storage';
+import { createStore, useStore } from './observable';
+
+export const settings = createStore<Settings>(DEFAULT_SETTINGS);
+
+export function useSettings(): Settings;
+export function useSettings<S>(selector: (settings: Settings) => S): S;
+export function useSettings<S>(selector?: (settings: Settings) => S): S | Settings {
+  return useStore(settings, (s) => (selector ? selector(s) : s));
+}
+
+let timer: ReturnType<typeof setTimeout> | null = null;
+
+/** Übernimmt Änderungen sofort (auch hörbar) und sichert sie kurz darauf. */
+export function updateSettings(patch: Partial<Settings>): void {
+  settings.set(sanitizeSettings({ ...settings.get(), ...patch }));
+  audio.applySettings(settings.get());
+  if (timer) clearTimeout(timer);
+  // Regler liefern viele Zwischenwerte; gesichert wird erst der letzte.
+  timer = setTimeout(() => {
+    timer = null;
+    saveSettings(settings.get()).catch((error) => console.warn('[Einstellungen] nicht gesichert', error));
+  }, 300);
+}
+
+/** Lädt gesicherte Einstellungen; beim ersten Start gilt die Systemvorgabe für reduzierte Bewegung. */
+export async function initSettings(): Promise<void> {
+  const reducedMotion = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
+  try {
+    settings.set(await loadSettings({ ...DEFAULT_SETTINGS, reducedMotion }));
+  } catch (error) {
+    console.warn('[Einstellungen] nicht lesbar, Vorgaben gelten', error);
+  }
+  audio.applySettings(settings.get());
+}

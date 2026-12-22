@@ -76,6 +76,6 @@ export type { OfflineReport } from './offline';
 export type { BackupInfo, BackupReason, SlotId, SlotMeta } from '../services/storage';
 export { loadFlag, saveFlag, SLOTS } from '../services/storage';
 export { copyText, shareExport, type ExportFile } from '../services/transfer';
-export { isIos, isStandalone, shouldSuggestInstall } from '../services/pwa';
+export { isStandalone, shouldSuggestInstall } from '../services/pwa';
 export { audio, type SfxName } from '../audio';
 export { registerPwa, updateApp, usePwa } from './update';

@@ -102,10 +102,11 @@ export function openScreen(screen: ScreenId, tab?: string, params: UiState['para
   ui.set({ screen, params, sheets: [], placement: null, tabs: tab ? { ...before.tabs, [screen]: tab } : before.tabs });
 }
 
+/** Wechsel von Hand: Das Ziel des letzten Sprungs ist damit erledigt und gilt nicht noch einmal. */
 export const setTab = (screen: ScreenId, tab: string): void => {
   if (ui.get().tabs[screen] === tab) return;
   audio.play('tab');
-  ui.set((s) => ({ tabs: { ...s.tabs, [screen]: tab } }));
+  ui.set((s) => ({ params: {}, tabs: { ...s.tabs, [screen]: tab } }));
 };
 
 /** Ziele der Spieldaten und solche, die nur Meldungen der App kennen. */

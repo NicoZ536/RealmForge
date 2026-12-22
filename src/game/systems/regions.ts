@@ -158,9 +158,6 @@ export function upgradeOutpost(state: GameState, id: RegionId): ActionResult {
 export const regionProductionBonus = (state: GameState, id: RegionId): number =>
   state.regions[id].road * REGION.roadBonus + state.regions[id].outpost * REGION.outpostBonus;
 
-/** Summe aller Außenpostenstufen. */
-export const outpostLevels = (state: GameState): number => REGION_IDS.reduce((sum, id) => sum + state.regions[id].outpost, 0);
-
 // ───────────────────────────── Herausforderungen ─────────────────────────────
 
 export function challengeBlocker(state: GameState, id: RegionId): string | null {

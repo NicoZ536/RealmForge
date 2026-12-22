@@ -62,7 +62,7 @@ function EditRoute({ state, route, onClose }: { state: GameState; route: TradeRo
   const max = routeCapacity(state, route.res);
   const count = Math.min(picked, max);
   return (
-    <Sheet title={partnerName(route.partner)} lead={<Icon name={partnerIcon(route.partner)} size={40} />} sub={`${route.mode === 'sell' ? 'Verkauf' : 'Einkauf'} von ${RESOURCE_MAP[route.res].name}`} onClose={onClose}
+    <Sheet title={partnerName(route.partner)} lead={<Icon name={partnerIcon(route.partner)} size={40} />} sub={`${route.mode === 'sell' ? 'Verkauf' : 'Einkauf'}: ${RESOURCE_MAP[route.res].name}`} onClose={onClose}
       footer={<ActionButton variant="primary" blocker={count === route.amount ? 'Ladung unverändert' : null} onClick={() => { if (act((s) => setRouteAmount(s, route.id, count), { sound: 'tap' }).ok) onClose(); }}>Ladung übernehmen</ActionButton>}>
       <Section title="Ladung je Fahrt" icon={`res:${route.res}`} aside={`Die Wagen fassen ${short(max)}`}><AmountPicker label="Ladung" all="Voll" value={count} max={max} onChange={setPicked} /></Section>
       <Plan state={state} partner={route.partner} mode={route.mode} res={route.res} amount={count} />

@@ -19,7 +19,7 @@ export function AgeUpDialog({ age, onClose }: DialogProps<'ageUp'>) {
   const land = MAP.territory[age], cap = BUILD.levelCapByAge[age];
   const build = (): void => { onClose(); closeAllSheets(); goto('build'); };
   return (
-    <Dialog onClose={onClose}
+    <Dialog label={`Neues Zeitalter: ${def.name}`} onClose={onClose}
       hero={(
         <div className={`${css.hero} ${css.age}`}>
           <div className={css.picture}><Illustration id={AGE_ART[age] ?? 'castle'} /></div>

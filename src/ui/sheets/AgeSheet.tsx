@@ -5,6 +5,7 @@ import { RESOURCE_MAP } from '../../game/data/resources';
 import { getMetric, requirementText } from '../../game/engine/metrics';
 import { canAfford, capacity, exceedsCapacity, missingText } from '../../game/engine/resources';
 import { advanceAge, levelGold, nextAge, xpForNext } from '../../game/systems/progression';
+import { perksComplete } from '../../game/systems/prestige';
 import { PRESTIGE } from '../../game/data/balance-prestige';
 import type { AgeDef, Cost, GameState, Requirement } from '../../game/types';
 import { act, goto, openScreen, openSheet, useGame } from '../../store';
@@ -37,7 +38,7 @@ export function AgeSheet({ onClose }: SheetProps<'age'>) {
   return (
     <Sheet title="Zeitalter" sub={`${state.kingdomName} · ${AGES[state.age]?.name}`} lead={<Icon name="ui:crown" size={36} />} onClose={onClose}
       {...(isNext ? { footer: (
-        <ActionButton blocker={blocker} variant="gold" icon="ui:crown" onClick={() => { if (act(advanceAge).ok) onClose(); }}>Ins {age.name} aufsteigen</ActionButton>
+        <ActionButton blocker={blocker} variant="gold" icon="ui:crown" onClick={() => { if (act(advanceAge).ok) onClose(); }}>Ins {age.name.replace(/^Goldenes/, 'Goldene')} aufsteigen</ActionButton>
       ) } : {})}>
       <LevelRow state={state} />
       <div className={css.timeline} role="tablist" aria-label="Zeitleiste" ref={strip}>
@@ -56,7 +57,7 @@ export function AgeSheet({ onClose }: SheetProps<'age'>) {
       <Era key={age.id} state={state} age={age} />
       <button type="button" className={css.bigLink} onClick={() => openSheet('prestige', {})}>
         <Icon name="ui:legacy" size={36} />
-        <span>Dynastie und Vermächtnis<small>{state.prestige.points > 0 ? `${state.prestige.points} ${state.prestige.points === 1 ? 'Vermächtnispunkt' : 'Vermächtnispunkte'} zu vergeben`
+        <span>Dynastie und Vermächtnis<small>{state.prestige.points > 0 && !perksComplete(state) ? `${state.prestige.points} ${state.prestige.points === 1 ? 'Vermächtnispunkt' : 'Vermächtnispunkte'} zu vergeben`
           : state.age >= PRESTIGE.minAge ? 'Gründe eine neue Dynastie mit bleibenden Vorteilen' : `Neue Dynastie ab dem Zeitalter „${AGES[PRESTIGE.minAge]?.name}“`}</small></span>
         <Icon name="ui:arrow-right" size={20} />
       </button>

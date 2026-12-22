@@ -157,7 +157,7 @@ export function KingdomScreen({ active }: { active: boolean }) {
   }, []);
 
   return (
-    <div className={css.screen} data-active={active} aria-hidden={!active} data-testid="kingdom">
+    <div className={css.screen} data-active={active} data-ready={ready} aria-hidden={!active} data-testid="kingdom">
       <canvas ref={canvas} className={css.canvas} aria-label="Dein Königreich. Gebäude, Bäume und Felsen lassen sich antippen." />
       <div className={css.veil} data-gone={ready} aria-hidden />
       <div ref={top} className={css.top}>{!placement && <QuestBand />}</div>

@@ -45,7 +45,6 @@ export function gatherAt(id: GatherId, at: ScreenPoint, splinters: boolean): Act
   return result;
 }
 
-
 /** Kurzer Ausschlag eines Bedienelements, ohne auf das nächste Zeichnen zu warten. */
 export function kick(el: Element | null | undefined, strong = false): void {
   if (!el || calm() || typeof el.animate !== 'function') return;

@@ -160,7 +160,6 @@ const SOUNDS = {
 } satisfies Record<string, (k: Kit) => unknown>;
 
 export type SfxName = keyof typeof SOUNDS;
-export const SFX_NAMES = Object.keys(SOUNDS) as SfxName[];
 
 /** Löst einen Klang zur Zeit `at` (Kontextzeit) aus. */
 export function playSfx(graph: Graph, name: SfxName, at: number, drift = 1): void {

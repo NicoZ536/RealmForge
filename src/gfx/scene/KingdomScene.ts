@@ -232,6 +232,11 @@ export class KingdomScene {
     this.observer.observe(canvas);
     document.addEventListener('visibilitychange', () => (document.hidden ? this.pause() : this.resume()), { signal: this.abort.signal });
     this.resize();
+    this.center();
+  }
+
+  /** Blick auf das Rathaus in der Mitte des Landes. */
+  private center(): void {
     this.camera.focus(0, MAP.center * TILE + 8, 2);
     this.camera.jump();
   }
@@ -472,15 +477,19 @@ export class KingdomScene {
   // ───────────────────────────── Zustand übernehmen ─────────────────────────────
 
   private sync(state: GameState): void {
-    if (state !== this.known) {
+    const { seed } = state.map;
+    // Eine neue Dynastie ersetzt den Inhalt desselben Zustandsobjekts, bringt aber eine neue Landkarte mit.
+    if (state !== this.known || seed !== this.seed) {
       // Neuer oder geladener Spielstand: alles frisch aufbauen, ohne Feuerwerk für „neue“ Gebäude.
       this.known = state;
       this.views.clear();
       this.life.walkers.length = 0;
       this.hash = NaN;
     }
-    if (state.map.seed !== this.seed) {
-      this.seed = state.map.seed;
+    if (seed !== this.seed) {
+      // Der Blick stünde sonst noch dort, wo zuletzt im alten Reich gebaut wurde.
+      if (!Number.isNaN(this.seed)) this.center();
+      this.seed = seed;
       this.painter = new TerrainPainter(this.seed, this.store.natureRaster, this.store.natureVariants);
       this.warm = false;
     }
@@ -664,7 +673,6 @@ export class KingdomScene {
     if (b.level === 0 || b.paused) return false;
     return BUILDING_MAP[b.type].recipes ? b.status === 'active' : slotsOf(b) === 0 || b.workers > 0;
   }
-
 
   private resolve(v: View): Sprite | null {
     const { b } = v;

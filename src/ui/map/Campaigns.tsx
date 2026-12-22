@@ -43,7 +43,8 @@ export function Campaigns({ state, plan, onPlan }: { state: GameState; plan: str
 }
 
 function CampaignRow({ entry: { def, won }, state, onOpen }: { entry: Campaign; state: GameState; onOpen: (id: string) => void }) {
-  const all = battlePreview(state, def.id, state.military.troops), armed = squadSize(state.military.troops) > 0;
+  const all = battlePreview(state, def.id, state.military.troops), // Solange das Heer unterwegs ist, sagt der Rest daheim nichts über die Aussichten.
+    armed = squadSize(state.military.troops) > 0 && !state.military.expedition;
   return (
     <li>
       <button type="button" className={css.row} onClick={() => onOpen(def.id)}>

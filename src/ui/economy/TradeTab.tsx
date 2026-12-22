@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { CONTRACTS, OFFERS, ROUTES } from '../../game/data/balance-trade';
 import { REGION_MAP } from '../../game/data/regions';
 import { RESOURCE_MAP } from '../../game/data/resources';
@@ -8,7 +8,7 @@ import {
   acceptOffer, canBuyGood, contractBlocker, dismissContract, dismissOffer, fulfillContract, hasMarket, offerBlocker, partnerBlocker, partnerName, previewBuy, previewRoute,
   previewSell, priceInfo, removeRoute, routeCapacity, routeLimit, toggleRoute, tradableGoods, tradehouseLevel, travelTime,
 } from '../../game/systems/trade';
-import type { GameState, MerchantOffer, RegionId, ResourceId, TradeContract, TradeRoute } from '../../game/types';
+import type { GameState, MerchantOffer, RegionId, TradeContract, TradeRoute } from '../../game/types';
 import { act, confirm, goto, openSheet, useUi } from '../../store';
 import { duration, rate, short } from '../../utils/format';
 import { ActionButton, Button, CostList, Empty, Icon, IconButton, Pill, ProgressBar } from '../kit';
@@ -26,8 +26,6 @@ export const price = (v: number): string =>
 export function TradeTab({ state, rates }: { state: GameState; rates: Rates }) {
   const params = useUi((s) => s.params);
   const [view, setView] = useState<TradeView>(isView(params.view) ? params.view : 'goods');
-  const wish = typeof params.res === 'string' && params.res in RESOURCE_MAP ? (params.res as ResourceId) : null;
-  useEffect(() => { if (wish && RESOURCE_MAP[wish].tradable) openSheet('trade', { res: wish }); }, [wish]);
   if (!hasMarket(state)) {
     return (
       <LockedFeature state={state} type="market" art="merchant" title="Noch kein Markt">
@@ -269,7 +267,7 @@ function Route({ state, route: r, idle }: { state: GameState; route: TradeRoute;
         <Button small block icon="ui:gear" onClick={() => openSheet('route', { id: r.id })}>Ladung</Button>
         <Button small block icon={r.active ? 'ui:pause' : 'ui:play'} variant={r.active ? 'default' : 'primary'} onClick={() => act((s) => toggleRoute(s, r.id), { sound: 'tap' })}>{r.active ? 'Pause' : 'Weiter'}</Button>
         <IconButton icon="ui:trash" label={`Handelsroute auflösen: ${partnerName(r.partner)}`} onClick={async () => {
-          if (await confirm({ title: 'Route auflösen?', text: `Die Karawane nach ${partnerName(r.partner)} kehrt heim. Die laufende Fahrt bringt nichts mehr ein.`, confirm: 'Auflösen', danger: true, icon: 'ui:route' })) act((s) => removeRoute(s, r.id));
+          if (await confirm({ title: 'Route auflösen?', text: `${partnerName(r.partner)}: Die Karawane kehrt heim. Die laufende Fahrt bringt nichts mehr ein.`, confirm: 'Auflösen', danger: true, icon: 'ui:route' })) act((s) => removeRoute(s, r.id));
         }} />
       </div>
       {blocked && <Button small block onClick={() => goto('diplomacy')}>Zur Diplomatie</Button>}

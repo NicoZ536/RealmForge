@@ -17,7 +17,7 @@ import { Band } from './instruments';
 import { MusicPlayer } from './player';
 import { playSfx, type SfxName } from './sfx';
 
-export { SFX_NAMES, type SfxName } from './sfx';
+export type { SfxName } from './sfx';
 
 export interface AudioScene {
   mode: 'menu' | 'game';

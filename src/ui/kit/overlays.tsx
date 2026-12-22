@@ -107,13 +107,13 @@ export function Sheet({ title, sub, lead, onClose, footer, children }: {
 }
 
 /** Mittiger Dialog. Ohne `onClose` muss eine Schaltfläche gewählt werden. */
-export function Dialog({ title, onClose, footer, children, hero }: {
-  title?: ReactNode; onClose?: () => void; footer?: ReactNode; children?: ReactNode; /** Randloses Bild oben. */ hero?: ReactNode;
+export function Dialog({ title, label, onClose, footer, children, hero }: {
+  title?: ReactNode; /** Vorlesename, wenn die Überschrift im Bild steht. */ label?: string; onClose?: () => void; footer?: ReactNode; children?: ReactNode; /** Randloses Bild oben. */ hero?: ReactNode;
 }) {
   const ref = useOverlay(1, onClose);
   return (
     <div className="k-dialog-wrap" onClick={(e) => { if (e.target === e.currentTarget) onClose?.(); }}>
-      <div className="k-dialog" role="dialog" aria-modal="true" aria-label={typeof title === 'string' ? title : undefined} ref={ref} tabIndex={-1} style={{ outline: 'none' }}>
+      <div className="k-dialog" role="dialog" aria-modal="true" aria-label={label ?? (typeof title === 'string' ? title : undefined)} ref={ref} tabIndex={-1} style={{ outline: 'none' }}>
         {hero}
         {title && <h2 className="k-dialog__title">{title}</h2>}
         <div className="k-dialog__body">{children}</div>

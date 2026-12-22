@@ -122,3 +122,19 @@ test('Gebäudeblatt: Arbeiter ändern und ausbauen', async ({ page }) => {
   await skip(page, 100);
   await expect(sheet).toContainText('Stufe 4 von');
 });
+
+test('auf kurzen Bildschirmen verdeckt der Bauknopf keinen Knopf der rechten Leiste', async ({ page }) => {
+  // iPhone SE in Safari mit beiden Leisten; im letzten Zeitalter stehen Wunder und Dynastie über Chronik und Einstellungen.
+  await page.setViewportSize({ width: 375, height: 548 });
+  await startRealm(page, { age: 6 });
+  for (const id of ['wonder-button', 'prestige-button', 'log-button', 'settings-button']) await page.getByTestId(id).tap({ trial: true });
+  await page.getByTestId('settings-button').tap();
+  await expect(panel(page, 'Einstellungen')).toBeVisible();
+});
+
+test('Karte lässt sich auch von einem Schild aus scrollen', async ({ page }) => {
+  await startRealm(page, { age: 1 });
+  await nav(page, 'map').tap();
+  // WebKit schneidet die touch-action-Schlüsselwörter: pan-y (Karte) und manipulation (Knopf) ergäben „none“.
+  await expect(page.getByRole('button', { name: 'Grünes Tal, deine Heimat' })).toHaveCSS('touch-action', 'pan-y');
+});

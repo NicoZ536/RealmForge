@@ -71,7 +71,7 @@ export function modInfo(key: ModKey): ModInfo {
     case 'happiness': return { label: FACTOR_NAMES[id as HappinessFactorId], kind: 'flat' };
     case 'gather': return { label: GATHER_MAP[id as GatherId].name };
     case 'profession': return { label: `Leistung der ${PROFESSION_MAP[id as ProfessionId].plural}` };
-    case 'market': return { label: `Nachfrage nach ${RESOURCE_MAP[id as ResourceId].name}` };
+    case 'market': return { label: `Nachfrage: ${RESOURCE_MAP[id as ResourceId].name}` };
     default: return { label: key };
   }
 }

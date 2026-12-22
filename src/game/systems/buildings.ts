@@ -1,5 +1,5 @@
 import { BUILD, MAP } from '../data/balance';
-import { BUILDING_MAP, BUILDINGS } from '../data/buildings';
+import { BUILDING_MAP } from '../data/buildings';
 import { RECIPE_MAP } from '../data/recipes';
 import type { ActionResult, Building, BuildingTypeId, Cost, GameState, Priority, RecipeId, RegionId, Rotation } from '../types';
 import { derived, footprint, mod, touch } from '../engine/derived';
@@ -50,8 +50,6 @@ export function isUnlocked(state: GameState, type: BuildingTypeId): boolean {
   const def = BUILDING_MAP[type];
   return state.age >= def.age && unmetRequirements(state, def.requires).length === 0;
 }
-
-export const unlockedTypes = (state: GameState): BuildingTypeId[] => BUILDINGS.filter((d) => isUnlocked(state, d.id)).map((d) => d.id);
 
 // ───────────────────────────── Platzierung ─────────────────────────────
 

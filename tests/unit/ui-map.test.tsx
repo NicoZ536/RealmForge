@@ -205,6 +205,19 @@ describe('Ansichten', () => {
     expect(s.kingdoms.aldermark.relation).toBeGreaterThan(before);
     expect(give.disabled).toBe(true);
   });
+  it('bietet während einer Vermittlung weder Zahlen noch Ablehnen an', () => {
+    const s = play(demo(4));
+    Object.assign(s.kingdoms.thornwall, { discovered: true, relation: -30, conflict: { demand: { gold: 50 }, deadline: s.time + 7200, power: 10 } });
+    const view = render(<KingdomSheet kingdom="thornwall" onClose={() => {}} />);
+    screen.getByRole('button', { name: 'Zahlen' });
+    screen.getByRole('button', { name: 'Ablehnen' });
+    view.unmount();
+    s.kingdoms.thornwall.mission = { type: 'mediation', left: 600 };
+    render(<KingdomSheet kingdom="thornwall" onClose={() => {}} />);
+    screen.getByText('Ultimatum ruht');
+    expect(screen.queryByRole('button', { name: 'Zahlen' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Ablehnen' })).toBeNull();
+  });
   it('springt aus einem Regionenblatt direkt in die Planung eines Feldzugs', () => {
     const s = play(demo(3));
     s.military.expedition = null;

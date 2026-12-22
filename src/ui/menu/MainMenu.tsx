@@ -125,7 +125,7 @@ function Notices() {
     return (
       <div className={styles.notice} role="status" data-testid="install-hint">
         <Icon name="ui:export" size={24} />
-        <p><b>Als App spielen:</b> Tippe auf „Teilen“ und dann „Zum Home-Bildschirm“.{hasSlots && ' Exportiere vorher deinen Spielstand, die App hat einen eigenen Speicher.'}</p>
+        <p><b>Als App spielen:</b> Tippe auf „Teilen“ und dann „Zum Home-Bildschirm“. In Safari kann dein Reich nach einer Woche ohne Besuch gelöscht werden.{hasSlots && ' Exportiere vorher deinen Spielstand, die App hat einen eigenen Speicher.'}</p>
         <IconButton icon="ui:close" label="Hinweis schließen" onClick={() => { setInstall(false); saveFlag('installHint', true).catch(() => undefined); }} />
       </div>
     );

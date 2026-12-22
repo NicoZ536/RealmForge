@@ -39,7 +39,7 @@ function Report({ report, battle, raid, onClose }: { report: BattleReport; battl
   const loot = Object.fromEntries(Object.entries(report.gains).filter(([, n]) => n > 0)), looted = Object.keys(loot).length > 0;
   const title = raid ? report.title : report.victory ? 'Sieg' : 'Rückzug';
   return (
-    <Dialog onClose={() => (over ? onClose() : setSkip(true))}
+    <Dialog label={`Schlachtbericht: ${report.title}`} onClose={() => (over ? onClose() : setSkip(true))}
       hero={(
         <div className={css.battleBox} onClick={() => setSkip(true)}>
           <BattleScene battle={battle} skip={skip} onEnd={finish} label={`Schlachtbild: ${report.title}`} />

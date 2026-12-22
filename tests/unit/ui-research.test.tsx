@@ -17,7 +17,7 @@ import {
   type TreeItem, type TreeLayout,
 } from '../../src/ui/research/model';
 import { stepText } from '../../src/ui/research/EffectSteps';
-import { startText } from '../../src/ui/research/Perks';
+import { PerkGrid, startText } from '../../src/ui/research/Perks';
 import { ResearchTree } from '../../src/ui/research/ResearchTree';
 import { TalentTree } from '../../src/ui/research/TalentTree';
 import { FoundDynasty } from '../../src/ui/research/FoundDynasty';
@@ -155,8 +155,18 @@ describe('Dynastie', () => {
     expect(successorName('  ', 24)).toBe('');
     expect(successorName('Maximiliane von Hohenfels', 24).length).toBeLessThanOrEqual(24);
   });
+  it('verspricht nichts mehr zu vergeben, wenn alle Vermächtnisse erworben sind', () => {
+    const state = fresh();
+    state.prestige.points = state.prestige.totalPoints = 37;
+    const { rerender } = render(<PerkGrid state={state} selected={PERKS[0]!.id} onSelect={() => undefined} />);
+    screen.getByText(/^37 Vermächtnispunkte zu vergeben/);
+    for (const p of PERKS) state.prestige.perks[p.id] = p.maxRank;
+    rerender(<PerkGrid state={state} selected={PERKS[0]!.id} onSelect={() => undefined} />);
+    screen.getByText(/^Alle Vermächtnisse sind erworben/);
+    expect(screen.queryByText(/zu vergeben/)).toBeNull();
+  });
   it('beschreibt Startvorteile je Rang', () => {
-    expect(startText(PERKS.find((p) => p.id === 'handed_down')!, 2)).toBe('Start mit Flachsanbau, Köhlerei');
+    expect(startText(PERKS.find((p) => p.id === 'handed_down')!, 2)).toBe('Zum Start: Flachsanbau, Köhlerei');
     expect(startText(PERKS.find((p) => p.id === 'full_coffers')!, 2)).toContain('240 Gold');
     expect(startText(PERKS.find((p) => p.id === 'heir_labour')!, 2)).toBeNull();
   });

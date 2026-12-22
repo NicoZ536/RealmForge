@@ -157,6 +157,23 @@ describe('Verlassen der Seite', () => {
     expect(await listSlots()).toEqual([]);
   });
 
+  it('bringt ein gelöschtes Reich nicht aus der Notiz einer früheren Sitzung zurück', async () => {
+    await save(1, realm());
+    await save(2, realm(700));
+    await leave(() => [urgent(900)]);
+    const [[key, text]] = [...notes] as [[string, string]];
+    // Neu geladene Seite: Von der Notiz weiß nur noch localStorage, das Nachholen war gescheitert.
+    vi.resetModules();
+    const later = await import('../../src/services/storage');
+    await later.initDb();
+    await later.deleteSlot(2);
+    expect(notes.get(key)).toBe(text);
+    await later.deleteSlot(1);
+    await later.recoverUrgent();
+    expect(await later.listSlots()).toEqual([]);
+    expect(notes.size).toBe(0);
+  });
+
   it('verwirft die Notiz, wenn inzwischen ein anderer Tab übernommen hat oder sie beschädigt ist', async () => {
     await save(1, realm());
     await leave(() => [urgent(900)]);

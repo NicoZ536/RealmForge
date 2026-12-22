@@ -2,7 +2,7 @@ import { PERK_MAP, PERKS } from '../../game/data/prestige';
 import { RESOURCE_MAP } from '../../game/data/resources';
 import { TECH_MAP } from '../../game/data/techs';
 import { entries } from '../../game/engine/resources';
-import { buyPerk, perkBlocker, perkCost, perkRank } from '../../game/systems/prestige';
+import { buyPerk, perkBlocker, perkCost, perkRank, perksComplete } from '../../game/systems/prestige';
 import type { GameState, PerkDef } from '../../game/types';
 import { act } from '../../store';
 import { EffectList } from '../effects';
@@ -20,7 +20,7 @@ export function startText(def: PerkDef, rank: number): string | null {
     ...(def.start.techs ?? []).slice(0, rank).map((id) => TECH_MAP[id]?.name ?? id),
     ...(def.start.population ? [`${def.start.population * rank} Bewohner mehr`] : []),
   ];
-  return `Start mit ${parts.join(', ')}`;
+  return `Zum Start: ${parts.join(', ')}`;
 }
 
 export function PerkGrid({ state, selected, onSelect }: { state: GameState; selected: string; onSelect: (id: string) => void }) {
@@ -29,7 +29,8 @@ export function PerkGrid({ state, selected, onSelect }: { state: GameState; sele
     <>
       <p className={css.lore}>{totalPoints === 0
         ? 'Vermächtnispunkte erhältst du, wenn du eine neue Dynastie gründest. Vermächtnisse gelten dann für alle Zeit.'
-        : `${points === 1 ? 'Ein Vermächtnispunkt' : `${points} Vermächtnispunkte`} zu vergeben. Vermächtnisse gelten sofort und in jeder künftigen Dynastie.`}</p>
+        : perksComplete(state) ? 'Alle Vermächtnisse sind erworben. Sie gelten in jeder künftigen Dynastie.'
+          : `${points === 1 ? 'Ein Vermächtnispunkt' : `${points} Vermächtnispunkte`} zu vergeben. Vermächtnisse gelten sofort und in jeder künftigen Dynastie.`}</p>
       <div className={css.perks}>
         {PERKS.map((def) => {
           const rank = perkRank(state, def.id);

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { EVENT_MAP } from '../../game/data/events';
-import { MAIN_QUESTS, QUEST_MAP } from '../../game/data/quests';
+import { MAIN_QUESTS, QUEST_MAP, SIDE_QUESTS } from '../../game/data/quests';
 import { activeQuests, claimQuest, questReward, type ClaimedReward, type QuestProgress } from '../../game/systems/quests';
 import type { ActionResult, GameState, QuestDef } from '../../game/types';
 import { openEvent } from '../../store';
@@ -32,7 +32,8 @@ export function QuestBook({ state, onClaim }: { state: GameState; onClaim: Claim
         </div>
       )}
       <Section title="Bitten aus dem Volk" icon="ui:chat" />
-      {sides.length === 0 && <Empty icon="ui:chat">Gerade hat niemand eine Bitte an dich. Neue kommen, sobald dein Reich wächst.</Empty>}
+      {sides.length === 0 && <Empty icon="ui:chat">{SIDE_QUESTS.every((q) => state.quests.done.includes(q.id))
+        ? 'Du hast jede Bitte erfüllt. Tages- und Wochenaufgaben kommen weiterhin neu.' : 'Gerade hat niemand eine Bitte an dich. Neue kommen, sobald dein Reich wächst.'}</Empty>}
       <ul className={s.sides}>
         {sides.map((q) => (
           <SideQuest key={q.def.id} state={state} {...q} open={open === q.def.id} onToggle={() => setOpen(open === q.def.id ? null : q.def.id)} onClaim={onClaim} />

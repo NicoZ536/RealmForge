@@ -93,9 +93,6 @@ const trainingSpeed = (state: GameState): number =>
 
 /** Ausbildungsdauer einer Einheit in Sekunden. */
 export const trainDuration = (state: GameState, id: TroopId): number => TROOP_MAP[id].trainTime / trainingSpeed(state);
-/** Verbleibende Sekunden der gesamten Ausbildungswarteschlange. */
-export const trainingSecondsLeft = (state: GameState): number =>
-  state.military.training.reduce((sum, t) => sum + t.left + (t.count - 1) * TROOP_MAP[t.troop].trainTime, 0) / trainingSpeed(state);
 
 /** Fehlende Freischaltung einer Truppengattung oder null. */
 export function troopLock(state: GameState, id: TroopId): string | null {

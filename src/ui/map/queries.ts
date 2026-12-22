@@ -21,7 +21,7 @@ export function exploreNeeds(state: GameState, id: RegionId): Need[] {
   const open = def.links.filter((l) => state.regions[l].status === 'claimed');
   const list = needs(state, [...(def.age > 0 ? [{ metric: 'age', min: def.age }] : []), ...def.requires]);
   const names = def.links.map((l) => REGION_MAP[l].name);
-  list.push({ met: open.length > 0, text: open.length > 0 ? `Zugang über ${REGION_MAP[open[0]!].name}` : `Zugang über ${names.join(' oder ')} erschließen` });
+  list.push({ met: open.length > 0, text: open.length > 0 ? `Zugang: ${REGION_MAP[open[0]!].name}` : `Nachbarregion erschließen: ${names.join(' oder ')}` });
   return list;
 }
 

@@ -10,8 +10,6 @@ import { type PixelRaster, Pix, blend, scaleColor } from '../../gfx/pixel';
 export type FigureKind = ProfessionId | 'citizen' | 'citizen2' | 'citizen3' | 'child' | 'troop';
 export const FIGURE_WIDTH = 22;
 export const FIGURE_HEIGHT = 28;
-/** Stand, linker Schritt, rechter Schritt. */
-export const FIGURE_FRAMES = 3;
 
 type Painter = (p: Pix, y: number) => void;
 interface Look {

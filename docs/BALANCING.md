@@ -250,6 +250,17 @@ Der Bot gründet sofort nach dem Aufstieg neu und kauft vor allem Produktion, Fo
 
 Die Neugründung direkt nach dem Königreich lohnt sich, beschleunigt den Weg dorthin zurück aber nur um rund 30–60 %. Wer bis zum Imperium wartet, bekommt fast doppelt so viele Punkte.
 
+Vier Dynastien nacheinander, jede bis weit ins Goldene Zeitalter gespielt (14, 10, 10 und 20 Tage; Zeiten für Seed 1 / Seed 2):
+
+| Dynastie | Königreich | Imperium | Goldenes Zeitalter | Punkte bei der Gründung |
+|---|---|---|---|---|
+| 1 | 1 T 21:00 h / 1 T 12:14 h | 4 T 21:00 h / 3 T 21:00 h | 10 T 07:00 h / 8 T 21:00 h | 121 / 124 |
+| 2 | 12:00 h / 12:00 h | 2 T 04:33 h / 2 T 04:30 h | 5 T 09:40 h / 5 T 21:00 h | 150 / 150 |
+| 3 | 9:20 h / 9:20 h | 1 T 21:00 h / 1 T 21:00 h | 4 T 21:00 h / 4 T 21:00 h | 153 / 153 |
+| 4 | 9:20 h / 7:00 h | 1 T 21:00 h / 1 T 21:00 h | 4 T 02:00 h / 4 T 02:00 h | – |
+
+Ab der dritten Dynastie wird es kaum noch schneller: Dann bestimmen Bauzeiten und der Tagesplan des Bots das Tempo. Der Spielstand blieb dabei unter 111 KB.
+
 ## Keine Sackgassen
 
 `tests/integration/balance.test.ts` ruiniert Reiche in der Siedlerzeit, im Dorf- und im Handelszeitalter und lässt sie acht Stunden allein, danach spielt der Bot 20 Minuten weiter. Geprüft werden: kein Gold; weder Nahrung noch Wasser; leere Lager ohne einen einzigen Arbeiter; volle Lager; verlorene Überfälle ohne Truppen. In jedem Fall fließt wieder Gold, das Volk stirbt nicht aus und der Ausbau geht weiter. Dafür sorgen:
@@ -280,6 +291,6 @@ Nach jeder Änderung: `npx vitest run`, dann mindestens drei Seeds mit `npm run 
 * **Der Bot ist kein Mensch.** Er übersieht nichts, zögert nie und kennt alle Kosten. Echte Spieler werden vor allem in den ersten zwei Stunden langsamer sein. Zahlen aus Tests mit Menschen gibt es noch nicht.
 * **Vergröberte Abwesenheit.** Standardmäßig rechnet das Skript Abwesenheit in Schritten von 10 s. Bei einem früheren Stand der Zahlen erreichte Seed 1 mit exakten Schritten dieselben Zeiten bis zum Königreich, das Imperium aber erst nach 4 T 07:00 h statt 3 T 21:03 h (Sitzungszeit 12:16 h statt 11:20 h). Bei Seed 2 lagen alle Zeiten bis zum Imperium höchstens vier Minuten auseinander. Abweichungen um eine Sitzung sind also möglich. Das Spiel selbst rechnet immer exakt.
 * **Sitzungsraster.** Fünf Seeds zeigen fast dieselben Gesamtzeiten, weil alle denselben Tagesplan haben. Das ist kein Beleg für geringe Streuung unter echten Spielern.
-* **Goldenes Zeitalter.** Gemessen wurde bis Tag 12, bei den Seeds 1 und 2 bis Tag 14. Bis zur Vollendung aller Wunder und zu Ruhmesprojekten gibt es keine Messung.
+* **Goldenes Zeitalter.** Gemessen wurde bis Tag 12, bei den Seeds 1 und 2 bis Tag 14. Zwei längere Läufe (dieselben Seeds, 24 Tage) vollendeten alle drei Weltwunder nach 17 T 20 h und 16 T 20 h; das erste Ruhmesprojekt gelang rund einen halben Tag nach dem letzten Aufstieg. Danach bleiben Ruhmesprojekte (14 und 18 bis Tag 24), der Ausbau und die nächste Dynastie.
 * **Wölfe am Waldrand** bringen im Goldenen Zeitalter viel Nahrung, weil die Beute an der Produktion hängt. Da Nahrung dann nicht mehr knapp ist, bleibt es dabei.
-* **Mehr als zwei Dynastien** wurden nicht gemessen. Ausgebaute Vermächtnisse (Produktion bis +200 %, Forschung bis +200 %, Bautempo bis +150 %) dürften die Kurve weiter stauchen.
+* **Mehr als zwei Dynastien** wurden nur mit zwei Seeds gemessen, siehe unten. Es dauert rund fünf Gründungen aus dem Goldenen Zeitalter, bis alle Vermächtnisse (zusammen 688 Punkte) erworben sind.

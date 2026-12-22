@@ -53,10 +53,13 @@ export function ConflictPanel({ state, id }: { state: GameState; id: KingdomId }
       <PowerDuel us={forecast.ourPower} foe={forecast.theirPower} foeLabel={def.name} />
       <p>{forecast.wins ? 'Weigerst du dich, ziehen sie ab: Dein Heer ist ihnen gewachsen.' : `Weigerst du dich, plündern sie bis zu ${CONFLICT.lossShare * 100} % deines Goldes und der geforderten Waren.`} Läuft die Frist ab, gilt das als Weigerung.</p>
       {talking && kingdom.mission && <MissionProgress mission={kingdom.mission} />}
-      <div className={css.choices}>
-        <ActionButton icon="ui:coins" blocker={canAfford(state, conflict.demand) ? null : missingText(state, conflict.demand)} onClick={() => act((s) => payDemand(s, id), { sound: 'coins' })}>Zahlen</ActionButton>
-        <ActionButton variant={forecast.wins ? 'primary' : 'danger'} icon="ui:shield" blocker={null} onClick={() => void refuse()}>Ablehnen</ActionButton>
-      </div>
+      {/* Solange die Unterhändler verhandeln, ist weder Zahlen noch Ablehnen möglich. */}
+      {!talking && (
+        <div className={css.choices}>
+          <ActionButton icon="ui:coins" blocker={canAfford(state, conflict.demand) ? null : missingText(state, conflict.demand)} onClick={() => act((s) => payDemand(s, id), { sound: 'coins' })}>Zahlen</ActionButton>
+          <ActionButton variant={forecast.wins ? 'primary' : 'danger'} icon="ui:shield" blocker={null} onClick={() => void refuse()}>Ablehnen</ActionButton>
+        </div>
+      )}
       {!talking && (
         <div className={css.offer}>
           <p><b>{mediation.name}</b> {mediation.description}</p>

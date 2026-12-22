@@ -51,5 +51,6 @@ export const HELP: readonly HelpTopic[] = [
     `Dein Reich arbeitet bis zu ${TIME.offlineCapHours} Stunden ohne dich weiter, mit denselben Regeln wie beim Spielen. Forschung, Talente und Vermächtnisse verlängern diese Zeit.`,
     'Volle Lager bremsen auch dann. Schaffe vor dem Schließen Platz und plane lange Bauten.',
     'Gesichert wird von selbst, direkt auf deinem Gerät. Ein Export schützt dich zusätzlich.',
+    'Safari kann Reiche löschen, die du über eine Woche nicht besuchst. Als App auf dem Home-Bildschirm bleiben sie erhalten.',
   ] },
 ];

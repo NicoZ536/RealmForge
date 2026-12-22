@@ -7,15 +7,6 @@ import { calm } from './motion';
 
 const cls = (...parts: (string | false | undefined)[]) => parts.filter(Boolean).join(' ');
 
-export function Card({ tone, onClick, className, children, label }: {
-  tone?: 'dim' | 'gold' | 'good' | 'bad'; onClick?: () => void; className?: string; children: ReactNode; label?: string;
-}) {
-  const name = cls('k-card', tone && `k-card--${tone}`, onClick && 'k-card--tap', className);
-  return onClick
-    ? <button type="button" className={name} onClick={onClick} aria-label={label}>{children}</button>
-    : <div className={name}>{children}</div>;
-}
-
 export function Section({ title, icon, aside, children }: { title: string; icon?: string; aside?: ReactNode; children?: ReactNode }) {
   return (
     <section>

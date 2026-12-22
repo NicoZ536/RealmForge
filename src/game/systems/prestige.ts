@@ -161,6 +161,9 @@ export const perkCost = (def: PerkDef, rank: number): number => Math.ceil(def.co
 /** So viele Vermächtnisse lassen sich mit den vorhandenen Punkten sofort erwerben. */
 export const buyablePerks = (state: GameState): number => PERKS.filter((p) => perkBlocker(state, p.id) === null).length;
 
+/** Alle Vermächtnisse auf höchstem Rang: Weitere Punkte lassen sich nicht mehr ausgeben. */
+export const perksComplete = (state: GameState): boolean => PERKS.every((p) => perkRank(state, p.id) >= p.maxRank);
+
 export function perkBlocker(state: GameState, id: string): string | null {
   const def = PERK_MAP[id];
   if (!def) return 'Unbekanntes Vermächtnis';

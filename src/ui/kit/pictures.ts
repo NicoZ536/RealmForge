@@ -21,9 +21,14 @@ function work(): void {
     waiting.delete(key);
     // Niemand wartet mehr: Das Blatt ist längst wieder zu.
     if (done.size === 0) continue;
-    const raster = make();
-    pictures.set(key, { url: rasterUrl(raster), width: raster.width, height: raster.height });
-    for (const notify of done) notify();
+    try {
+      const raster = make();
+      pictures.set(key, { url: rasterUrl(raster), width: raster.width, height: raster.height });
+      for (const notify of done) notify();
+    } catch (error) {
+      // Ein misslungenes Bild bleibt leer; die übrigen dürfen nicht darauf warten.
+      console.error('Bild nicht gezeichnet:', key, error);
+    }
     if (performance.now() - start >= BUDGET_MS) break;
   }
   if (waiting.size > 0) timer = setTimeout(work, 0);
@@ -34,8 +39,13 @@ export function usePicture(key: string, make: () => PixelRaster): Picture | unde
   const [, refresh] = useState(0);
   const picture = pictures.get(key);
   useEffect(() => {
-    if (pictures.has(key)) return undefined;
+    if (picture) return undefined;
     const notify = () => refresh((n) => n + 1);
+    // Zwischen Rendern und Effekt für ein anderes Bauteil fertig geworden.
+    if (pictures.has(key)) {
+      notify();
+      return undefined;
+    }
     let job = waiting.get(key);
     if (!job) waiting.set(key, (job = { make, done: new Set() }));
     const { done } = job;

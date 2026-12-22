@@ -3,6 +3,7 @@ import { AGES } from '../data/ages';
 import { TALENT_MAP } from '../data/talents';
 import type { ActionResult, AgeDef, AgeIndex, GameState } from '../types';
 import { mod, touch } from '../engine/derived';
+import { addLog } from '../engine/effects';
 import { requirementText, unmetRequirements } from '../engine/metrics';
 import { canAfford, gain, missingText, spend } from '../engine/resources';
 import { emit } from '../engine/signals';
@@ -39,6 +40,7 @@ export function advanceAge(state: GameState): ActionResult<AgeIndex> {
   state.age = next.index;
   touch(state);
   refreshRecipes(state);
+  addLog(state, 'ui:crown', `Ein neues Zeitalter beginnt: ${next.name}.`, 'good');
   grantXp(state, 60 * 4 ** next.index);
   emit({ type: 'ageUp', age: next.index });
   return { ok: true, value: next.index };

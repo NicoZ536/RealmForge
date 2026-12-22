@@ -38,7 +38,7 @@ import type { AgeIndex, EventDef, GameState } from '../../src/game/types';
 import { Particles } from '../../src/gfx/particles';
 import { MONUMENT_PLACES, MONUMENT_SIZE, monumentsOf } from '../../src/gfx/scene/monuments';
 import { MoodLayer } from '../../src/gfx/scene/mood';
-import { closeDialog, closeSheet, openScreen, openSheet, session, settings, toast, ui } from '../../src/store';
+import { closeDialog, closeSheet, openScreen, openSheet, session, setTab, settings, toast, ui } from '../../src/store';
 import { game, setGame } from '../../src/store/game';
 import { presentSignal } from '../../src/store/signals';
 import { pushDialog, resetUi } from '../../src/store/ui';
@@ -162,6 +162,16 @@ describe('Überlagerungen', () => {
     render(<div className="stage"><Sheet title="Blatt" onClose={sheet}>Inhalt</Sheet><Dialog title="Ereignis">Wähle</Dialog></div>);
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(sheet).not.toHaveBeenCalled();
+  });
+});
+
+describe('Sprungziele', () => {
+  it('ein Reiterwechsel von Hand erledigt das Ziel des letzten Sprungs', () => {
+    openScreen('population', 'overview', { focus: 'festival' });
+    setTab('population', 'overview');
+    expect(ui.get().params).toEqual({ focus: 'festival' });
+    setTab('population', 'workers');
+    expect(ui.get().params).toEqual({});
   });
 });
 

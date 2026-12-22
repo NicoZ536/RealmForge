@@ -26,9 +26,9 @@ const settle = async (rounds = 40) => { for (let i = 0; i < rounds; i++) await n
 const pass = async (ms: number) => { await vi.advanceTimersByTimeAsync(ms); await settle(); };
 /** Startet etwas, das Zeitgeber braucht, und treibt die Uhr in kleinen Schritten, bis es fertig ist. */
 async function drive<T>(work: Promise<T>): Promise<T> {
-  let open = true;
-  const result = work.finally(() => { open = false; });
-  while (open) {
+  const progress = { done: false };
+  const result = work.finally(() => { progress.done = true; });
+  while (!progress.done) {
     await vi.advanceTimersByTimeAsync(1);
     await settle(2);
   }

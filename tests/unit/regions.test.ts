@@ -10,7 +10,7 @@ import { setSignalSink } from '@/game/engine/signals';
 import { createGame } from '@/game/engine/state';
 import {
   challengeBlocker, claimBlocker, claimRegion, completeChallenge, currentExploration, exploreBlocker, exploreDuration, exploreRegion, outpostBlocker,
-  outpostLevels, outpostUpgradeCost, regionProductionBonus, roadBlocker, roadUpgradeCost, tickRegions, upgradeOutpost, upgradeRoad,
+  outpostUpgradeCost, regionProductionBonus, roadBlocker, roadUpgradeCost, tickRegions, upgradeOutpost, upgradeRoad,
 } from '@/game/systems/regions';
 import type { AgeIndex, GameSignal, GameState, RegionId } from '@/game/types';
 
@@ -149,7 +149,7 @@ describe('Erkundung und Erschließung', () => {
     for (let i = 0; i < REGION.maxOutpost; i++) expect(upgradeOutpost(state, 'dark_forest').ok).toBe(true);
     expect(upgradeOutpost(state, 'dark_forest').ok).toBe(false);
     expect(post).toBeGreaterThan(0);
-    expect(outpostLevels(state)).toBe(5);
+    expect(state.regions.dark_forest.outpost).toBe(5);
     expect(regionProductionBonus(state, 'dark_forest')).toBeCloseTo(0.5);
   });
 

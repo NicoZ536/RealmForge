@@ -264,6 +264,8 @@ export async function deleteSlot(slot: SlotId): Promise<void> {
     for (const backup of await backupsOf(tx, slot)) await tx.remove('backups', backup.id);
   });
   settleNote(slot);
+  // Auch eine Notiz aus einer früheren Sitzung, die sich nicht nachholen ließ, darf das Reich nicht zurückbringen.
+  if ((readNote(NOTE.realm) as UrgentNote | null)?.slot === slot) erase(NOTE.realm);
 }
 
 /** Unveränderter, geprüfter Text eines Platzes (für den Export aus dem Menü). */
@@ -311,7 +313,7 @@ export const saveFlag = (name: string, value: boolean): Promise<void> => putNow(
 
 // ───────────────────────────── Dauerhaftigkeit ─────────────────────────────
 
-export { initDb, isPersistent, keepInMemory };
+export { initDb, keepInMemory };
 
 /** Bittet den Browser, die Daten nicht eigenmächtig zu löschen. Rückgabe: zugesagt? */
 export async function requestPersistence(): Promise<boolean> {

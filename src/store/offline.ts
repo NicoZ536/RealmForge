@@ -9,8 +9,11 @@ import { setSignalSink } from '../game/engine/signals';
 import { tick } from '../game/engine/simulate';
 import type { BuildingTypeId, GameSignal, GameState, ResourceId } from '../game/types';
 
-/** Dauer eines Häppchens in Millisekunden. */
-export const SLICE_MS = 10;
+/**
+ * Dauer eines Häppchens in Millisekunden. Auf jedes folgt ein Bild: 28 ms füllen zwei Bildtakte und lassen Zeit zum
+ * Zeichnen. Kürzere Häppchen verschenken den Rest des Takts und verlängern das Warten nach langer Abwesenheit.
+ */
+export const SLICE_MS = 28;
 
 /**
  * Simuliert bis zu `steps` Schritte, höchstens aber `budgetMs` lang, und sammelt deren Signale.

@@ -8,7 +8,8 @@
 .top { position: absolute; top: 0; left: 0; right: 0; padding: 7px 7px 0; pointer-events: none; }
 .bottom { position: absolute; left: 0; right: 0; bottom: 0; pointer-events: none; }
 .top > *, .bottom > * { pointer-events: auto; }
-.rails { position: absolute; top: 74px; left: 7px; right: 7px; display: flex; justify-content: space-between; align-items: flex-start; pointer-events: none; }
+/* Endet über dem Deck samt Sammelleiste (zusammen 173px). */
+.rails { position: absolute; top: 74px; bottom: 174px; left: 7px; right: 7px; display: flex; justify-content: space-between; align-items: flex-start; pointer-events: none; }
 .rails button { pointer-events: auto; }
 
 /* ── Aufgabenband ── */
@@ -45,7 +46,8 @@
 .more { padding: 3px 8px; background: #261f36dd; color: var(--paper); font: 500 14px/1.2 var(--font-body); }
 
 /* ── Rechte Leiste: Reichsweites ── */
-.right { display: grid; justify-items: end; gap: 6px; }
+/* Reicht die Höhe nicht (kleine iPhones, Safaris Leisten), wächst links daneben eine zweite Spalte, statt dass der Bauknopf die untersten verdeckt. */
+.right { display: flex; flex-flow: column wrap-reverse; align-items: flex-end; align-content: flex-start; gap: 6px; max-height: 100%; }
 .flagged { position: relative; display: grid; }
 .flagged :global(.k-dot) { top: -4px; right: -3px; pointer-events: none; }
 .call { display: grid; justify-items: center; gap: 1px; width: 58px; min-height: 52px; padding: 4px 0 6px; margin: 3px; border: 0; background: var(--wood); color: var(--paper); font: 500 13px/1 var(--font-title); cursor: pointer; text-shadow: 0 1px 0 #1f120b;

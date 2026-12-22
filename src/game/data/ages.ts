@@ -88,6 +88,6 @@ export const AGES: readonly AgeDef[] = [
     ],
     cost: { gold: 16000000, marble: 32000, gold_bars: 7000, jewelry: 1000, crystals: 2000, artifacts: 350 },
     effects: [{ mod: 'prod.all', add: 0.5 }, { mod: 'happiness.flat', add: 5 }, { mod: 'legacy.gain', add: 0.25 }],
-    highlights: ['Hofmanufaktur und Adelsresidenzen', 'Goldbrokat und Reichsinsignien', 'Ruhmesprojekte ohne Ende', '25 % mehr Vermächtnispunkte'],
+    highlights: ['Hofmanufaktur und Adelsresidenzen', 'Goldbrokat und Reichsinsignien', 'Ruhmesprojekte ohne Ende'],
   },
 ];

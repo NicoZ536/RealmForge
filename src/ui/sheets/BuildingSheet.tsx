@@ -19,7 +19,6 @@ import { runningOnBuilding } from '../kingdom/running';
 import css from '../kingdom/building.module.css';
 import type { SheetProps } from '../shell/SheetHost';
 
-
 const listing = (cost: Cost): string => entries(cost).filter(([, n]) => n >= 1).map(([res, n]) => `${short(n)} ${RESOURCE_MAP[res].name}`).join(', ');
 
 async function askDemolish(state: GameState, b: Building, onClose: () => void): Promise<void> {

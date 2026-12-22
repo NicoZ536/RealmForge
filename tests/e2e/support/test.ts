@@ -53,6 +53,8 @@ export async function newGame(page: Page, kingdom = 'Eichenfurt', ruler = 'Mira'
   await page.getByTestId('ruler-name').fill(ruler);
   await page.getByTestId('start-game').tap();
   await expect(nav(page, 'kingdom')).toBeVisible();
+  // Erst wenn das erste Bild steht, gibt es auf der Karte etwas anzutippen.
+  await expect(page.getByTestId('kingdom')).toHaveAttribute('data-ready', 'true');
 }
 
 /** Spielt einen Exporttext über „Spielstände → Spielstand einspielen“ ein; das Menü ist danach wieder frei. */

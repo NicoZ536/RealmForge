@@ -221,6 +221,17 @@ describe('Oberfläche', () => {
     expect(state.quests.done).toEqual([]);
   });
 
+  it('verspricht keine neuen Bitten, wenn alle Aufgaben erfüllt sind', () => {
+    state.quests.active = [];
+    const { unmount } = render(<QuestsSheet onClose={() => {}} />);
+    screen.getByText(/^Gerade hat niemand eine Bitte/);
+    unmount();
+    state.quests.done = QUESTS.filter((q) => q.category === 'main' || q.category === 'side').map((q) => q.id);
+    render(<QuestsSheet onClose={() => {}} />);
+    screen.getByText('Deine Geschichte ist geschrieben');
+    screen.getByText(/^Du hast jede Bitte erfüllt/);
+  });
+
   it('entscheidet ein Ereignis erst nach Bestätigung und zeigt die Folgen', () => {
     const uid = spawnEvent(state, 'new_settlers')!;
     const onClose = vi.fn();

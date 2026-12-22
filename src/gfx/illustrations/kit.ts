@@ -175,13 +175,6 @@ export function vignette(p: Pix, tone = 0x140c28, strength = 0.42): void {
     return a > 0 ? blend(c, tone, Math.min(1, a) * strength) : c;
   });
 }
-/** Farbstimmung über das ganze Bild. */
-export function grade(p: Pix, tone: number, amount: number): void {
-  p.map((c) => {
-    const ch = (s: number) => Math.round(((c >> s) & 255) * (((tone >> s) & 255) / 255));
-    return blend(c, (ch(16) << 16) | (ch(8) << 8) | ch(0), amount);
-  });
-}
 export function fire(p: Pix, cx: number, by: number, s = 1, logs = true): void {
   glow(p, cx, by - 6 * s, 34 * s, 0xff8a2a, 0.75);
   if (logs) p.part(0x6b4226, (m) => m.line(cx - 6 * s, by, cx + 5 * s, by - 2.4 * s, 2.4 * s).line(cx + 6 * s, by, cx - 5 * s, by - 2.4 * s, 2.4 * s), { round: 1.4 });

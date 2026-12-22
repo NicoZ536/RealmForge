@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { derived } from '../../src/game/engine/derived';
+import { AGES } from '../../src/game/data/ages';
+import { derived, touch } from '../../src/game/engine/derived';
 import { computeRates } from '../../src/game/engine/rates';
 import { tick } from '../../src/game/engine/simulate';
 import { findSpot, isUnlocked, placeBuilding, upgradeBlocker, upgradeBuilding } from '../../src/game/systems/buildings';
@@ -7,6 +8,7 @@ import { gather } from '../../src/game/systems/gathering';
 import { advanceAge } from '../../src/game/systems/progression';
 import { setWorkers } from '../../src/game/systems/population';
 import type { BuildingTypeId, GameState } from '../../src/game/types';
+import { makeDemo } from '../support/demo';
 import { newRealm, runUntil } from '../support/realm';
 
 const get = (state: GameState, uid: number) => derived(state).byUid.get(uid)!;
@@ -68,5 +70,15 @@ describe('Bauen, Ausbauen, Holz zu Brettern', () => {
     get(state, camp).paused = true;
     state.resources.wood = 0;
     expect(runUntil(state, () => get(state, mill).status === 'noInput', 600)).toBeLessThan(600);
+  });
+
+  it('hält den Aufstieg in ein neues Zeitalter in der Chronik fest', () => {
+    const state = makeDemo(newRealm(), 1, 5);
+    get(state, state.buildings.find((b) => b.type === 'townhall')!.uid).level = 5;
+    state.population.total = 90;
+    Object.assign(state.resources, AGES[2]!.cost);
+    touch(state);
+    expect(advanceAge(state)).toEqual({ ok: true, value: 2 });
+    expect(state.log.map((l) => l.text)).toContain('Ein neues Zeitalter beginnt: Mittelalter.');
   });
 });

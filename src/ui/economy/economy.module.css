@@ -76,6 +76,8 @@ button.ledgerRow { cursor: pointer; }
 .ledgerBar i[data-tone='bad'] { background: var(--red); }
 .ledgerValue { min-width: 62px; text-align: right; font-variant-numeric: lining-nums tabular-nums; }
 .ledgerSum { display: flex; justify-content: space-between; align-items: baseline; padding: 8px 0 7px; font: 500 19px/1 var(--font-title); }
+.bookHead { display: flex; justify-content: space-between; padding: 10px 0 2px; font: 500 17px/1.1 var(--font-title); color: var(--ink-2); }
+.bookHead:not(:first-child) { margin-top: 6px; }
 .bill { padding: 2px 0 6px 34px; background: #0000000a; }
 .bill li { display: flex; align-items: center; gap: 8px; min-height: 32px; padding-right: 8px; font-size: 15px; }
 .bill li span { flex: 1; min-width: 0; }

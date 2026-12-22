@@ -21,10 +21,15 @@ export function updateSettings(patch: Partial<Settings>): void {
   audio.applySettings(settings.get());
   if (timer) clearTimeout(timer);
   // Regler liefern viele Zwischenwerte; gesichert wird erst der letzte.
-  timer = setTimeout(() => {
-    timer = null;
-    saveSettings(settings.get()).catch((error) => console.warn('[Einstellungen] nicht gesichert', error));
-  }, 300);
+  timer = setTimeout(flushSettings, 300);
+}
+
+/** Sichert eine noch ausstehende Änderung sofort, z. B. beim Verlassen der Seite. */
+export function flushSettings(): void {
+  if (!timer) return;
+  clearTimeout(timer);
+  timer = null;
+  saveSettings(settings.get()).catch((error) => console.warn('[Einstellungen] nicht gesichert', error));
 }
 
 /** Lädt gesicherte Einstellungen; beim ersten Start gilt die Systemvorgabe für reduzierte Bewegung. */

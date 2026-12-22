@@ -7,6 +7,7 @@ import { createGame } from '../../src/game/engine/state';
 import { checkPlacement, enqueueOrder, placeBuilding, setRecipe } from '../../src/game/systems/buildings';
 import type { AgeIndex, Building, BuildingTypeId, GameState } from '../../src/game/types';
 import { makeDemo } from '../support/demo';
+import { addBuilding, richRealm } from '../support/realm';
 
 const holder = vi.hoisted(() => ({ state: null as unknown as GameState, sheets: [] as unknown[] }));
 vi.mock('../../src/store', () => ({
@@ -20,7 +21,7 @@ vi.mock('../../src/store', () => ({
 }));
 
 Element.prototype.scrollIntoView = () => undefined;
-const { advice, blueprint, buildEntry, categoryEntries, diagnose, effectRows, fullSpeed, mainStats, nextDirection, openCategories, questGather, roadLine, suggestSpot } = await import('../../src/ui/kingdom/logic');
+const { advice, blueprint, buildEntry, categoryEntries, diagnose, effectRows, fullSpeed, mainStats, nextDirection, openCategories, questGather, roadLine, suggestSpot, withoutWork } = await import('../../src/ui/kingdom/logic');
 const { GatherDock } = await import('../../src/ui/kingdom/GatherDock');
 const { BuildingSheet } = await import('../../src/ui/sheets/BuildingSheet');
 const { BuildSheet } = await import('../../src/ui/sheets/BuildSheet');
@@ -93,6 +94,34 @@ describe('Baumenü', () => {
     expect(questGather(s)).toBeNull();
   });
 
+  it('rät bei vielen Arbeitslosen zu einem Betrieb für die fehlende Ware statt zu noch mehr Wohnraum', () => {
+    const s = fresh();
+    for (const [i, type] of (['tent', 'tent', 'tent', 'lumberjack'] as BuildingTypeId[]).entries()) {
+      s.buildings.push({ ...own(s, 'townhall'), uid: 900 + i, type, level: 1, x: 2 + i * 3, y: 2, workers: 0 });
+    }
+    touch(s);
+    const lumberjack = own(s, 'lumberjack');
+    lumberjack.workers = derived(s).slots;
+    s.population.total = derived(s).popCap;
+    s.quests.active = [{ id: 'm_farm', start: [0], targets: [] } as never];
+    Object.assign(s.resources, { wood: 0, stone: 500, food: 80, water: 80 });
+    touch(s);
+    const idle = withoutWork(s);
+    expect(idle).toBe(s.population.total - derived(s).assigned);
+    const tips = advice(s, 4);
+    expect(tips.find((t) => t.type === 'lumberjack')?.reason).toBe(`${idle} Bewohner suchen Arbeit. Gefragt: Holz`);
+    expect(tips.some((t) => t.reason === 'Der Wohnraum wird eng')).toBe(false);
+    // Wartet schon genug Arbeit auf der Baustelle oder ist jeder beschäftigt, zählt wieder der Wohnraum.
+    s.population.total = 6;
+    touch(s);
+    expect(withoutWork(s)).toBe(0);
+    s.population.total = derived(s).popCap;
+    for (let i = 0; i < 6; i++) s.buildings.push({ ...lumberjack, uid: 950 + i, level: 0, buildLeft: 30, workers: 0 });
+    touch(s);
+    expect(withoutWork(s)).toBe(0);
+    expect(advice(s, 6).some((t) => t.reason === 'Der Wohnraum wird eng')).toBe(true);
+  });
+
   it('schlägt einen gültigen Bauplatz vor', () => {
     for (const s of [fresh(), demo(2)]) {
       for (const type of ['lumberjack', 'farm', 'hut'] as BuildingTypeId[]) {
@@ -160,6 +189,35 @@ describe('Oberfläche', () => {
         view.unmount();
       }
     }
+  });
+
+  /** Regressionstest: Ein Tippen auf Bibliothek oder Heilerhaus ohne passende Technologie ließ das Spiel abstürzen. */
+  it('zeigt jedes Gebäude sofort nach der Fertigstellung, auch wenn noch jede Technologie fehlt', () => {
+    for (const def of BUILDINGS) {
+      const s = holder.state = richRealm(6);
+      const b = addBuilding(s, def.id, 1, 0);
+      if (def.region) s.regions[def.region].status = 'claimed';
+      for (const workers of [0, 1]) for (const paused of [false, true]) {
+        Object.assign(b, { workers: def.workers ? workers : 0, paused });
+        touch(s);
+        const view = render(<BuildingSheet uid={b.uid} onClose={() => undefined} />);
+        expect(view.container.textContent, def.name).toContain(def.name);
+        expect(view.container.textContent, def.name).not.toMatch(/NaN|undefined|Infinity/);
+        view.unmount();
+      }
+    }
+    // Statt einer leeren Stelle steht dort, welche Forschung die Ware freigibt.
+    const s = holder.state = richRealm(3), healer = addBuilding(s, 'healer', 1, 1);
+    render(<BuildingSheet uid={healer.uid} onClose={() => undefined} />);
+    expect(screen.getByTestId('recipes-locked').textContent).toContain('Forschung „Heilkräuterkunde“');
+    expect(diagnose(s, healer).id).not.toBe('noInput');
+  });
+
+  it('nennt den Sammelertrag mit einer Nachkommastelle', () => {
+    const s = holder.state;
+    s.gather.tools.gold = 1;
+    render(<GatherDock />);
+    expect(screen.getByTestId('gather-gold').textContent).toContain('+2,1');
   });
 
   it('zeigt Baustelle, Baumenü und Werkzeuge', () => {

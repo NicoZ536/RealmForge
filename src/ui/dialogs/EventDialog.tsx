@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { entries, freeSpace } from '../../game/engine/resources';
 import { eventView, outcomeAmount, resolveEvent, type EventChoiceView, type EventGain, type EventResolution, type EventView } from '../../game/systems/events';
 import type { GameState } from '../../game/types';
@@ -56,13 +56,35 @@ export function EventDialog({ uid, onClose }: DialogProps<'event'>) {
           <Choice key={choice.label} choice={choice} room={storageRoom(state, view, i)} have={state.resources} selected={chosen === i} onSelect={() => setChosen(i)} />
         ))}
       </div>
+      <More />
     </Dialog>
+  );
+}
+
+/** Pfeil am unteren Rand, solange darunter noch Entscheidungen liegen; Antippen rollt dorthin. */
+function More() {
+  const end = useRef<HTMLSpanElement>(null);
+  const [below, setBelow] = useState(false);
+  useEffect(() => {
+    const mark = end.current;
+    if (!mark || typeof IntersectionObserver === 'undefined') return undefined;
+    const watch = new IntersectionObserver((list) => setBelow(list.at(-1)?.isIntersecting === false), { root: mark.parentElement });
+    watch.observe(mark);
+    return () => watch.disconnect();
+  }, []);
+  return (
+    <>
+      <button type="button" className={s.more} data-below={below} tabIndex={below ? 0 : -1} aria-hidden={!below} onClick={() => end.current?.scrollIntoView({ block: 'end', behavior: 'smooth' })}>
+        Weitere Entscheidungen<Icon name="ui:down" size={20} />
+      </button>
+      <span ref={end} className={s.end} />
+    </>
   );
 }
 
 function Hero({ view, waiting }: { view: EventView; waiting: number }) {
   return (
-    <div className={s.hero}>
+    <div className={s.hero} data-low={view.choices.length > 2}>
       <Illustration id={view.def.illustration} />
       {waiting > 0 && <span className={s.count}>{waiting === 1 ? 'Noch ein Ereignis wartet' : `Noch ${waiting} Ereignisse warten`}</span>}
     </div>
@@ -99,7 +121,7 @@ function Gains({ gains, room }: { gains: readonly EventGain[]; room?: StorageRoo
           <Icon name={g.icon} size={24} />
           <span>
             {g.text}
-            {room?.[g.icon] !== undefined && <small className={s.room}>{room[g.icon] === 0 ? 'Lager ist voll' : `nur ${short(room[g.icon]!)} passen ins Lager`}</small>}
+            {room?.[g.icon] !== undefined && <small className={s.room}>{room[g.icon] === 0 ? 'Lager ist voll' : `nur ${short(room[g.icon]!)} ${room[g.icon] === 1 ? 'passt' : 'passen'} ins Lager`}</small>}
             {g.effects && (
               <small>{g.effects.map((e) => <span key={e.mod} className={isGood(e) ? 'k-good' : 'k-bad'}>{effectText(e)}</span>)}</small>
             )}

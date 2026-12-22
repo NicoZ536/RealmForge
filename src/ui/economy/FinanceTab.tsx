@@ -6,7 +6,7 @@ import type { GameState } from '../../game/types';
 import { act, goto } from '../../store';
 import { percent, rate, short } from '../../utils/format';
 import { Button, Icon, Section } from '../kit';
-import { amount, billLines, routeGold, taxOptions, type Insight } from './insight';
+import { amount, billLines, hourBook, routeGold, taxOptions, type BookLine, type Insight } from './insight';
 import { LedgerRow, PART_ICONS, Treasury } from './OverviewTab';
 import { cx, HistoryChart, Net } from './parts';
 import css from './economy.module.css';
@@ -73,10 +73,33 @@ export function FinanceTab({ state, insight }: { state: GameState; insight: Insi
         {Math.abs(routes) > 0.05 && <p className={css.note}>Handelsrouten bringen im Schnitt weitere {rate(routes)} pro Minute, ausgezahlt bei jeder Ankunft.</p>}
       </Section>
 
+      <Section title="Kassenbuch" icon="ui:scroll" aside="letzte Stunde"><Book state={state} /></Section>
+
       <Section title="Goldbestand" icon="ui:time" aside="letzte Stunde">
         <HistoryChart values={state.economy.goldHistory} interval={60} format={(v) => `${short(v)} Gold`} label="Goldbestand der letzten Stunde"
           empty="Der Verlauf beginnt, sobald dein Schatzmeister zwei Minuten Buch geführt hat." />
       </Section>
     </>
+  );
+}
+
+/** Alles Gold, das in der letzten Stunde wirklich geflossen ist, auch einmalige Zahlungen. */
+function Book({ state }: { state: GameState }) {
+  const book = hourBook(state);
+  if (book.income.length + book.expense.length === 0) return <p className={css.note}>Noch ist keine Münze geflossen. Hier siehst du bald, was Steuern, Handel und Aufträge bringen und wofür du Gold ausgibst.</p>;
+  const max = Math.max(...[...book.income, ...book.expense].map((l) => l.amount));
+  const rows = (title: string, list: readonly BookLine[], sign: 1 | -1, sum: number) => list.length > 0 && (
+    <>
+      <h3 className={css.bookHead}><span>{title}</span><span>{rate(sum * sign)}</span></h3>
+      {list.map((l) => <LedgerRow key={l.id} icon={l.icon} label={l.label} value={l.amount * sign} max={max} />)}
+    </>
+  );
+  const net = book.earned - book.spent;
+  return (
+    <div className={css.ledger} data-testid="kassenbuch">
+      {rows('Einnahmen', book.income, 1, book.earned)}
+      {rows('Ausgaben', book.expense, -1, book.spent)}
+      <div className={css.ledgerSum}><span>Unterm Strich</span><b className={cx(net < 0 ? 'k-bad' : 'k-good')}>{rate(net)}</b></div>
+    </div>
   );
 }

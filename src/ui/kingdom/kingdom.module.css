@@ -2,6 +2,9 @@
 .screen { position: absolute; inset: 0; overflow: hidden; background: #8fb3ab; }
 .screen[data-active='false'] { visibility: hidden; }
 .canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
+/* Morgendunst, bis das erste Dorfbild steht */
+.veil { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(#a9c9c4, #8fb3ab 60%, #7da096); transition: opacity 0.35s ease-out; }
+.veil[data-gone='true'] { opacity: 0; }
 .top { position: absolute; top: 0; left: 0; right: 0; padding: 7px 7px 0; pointer-events: none; }
 .bottom { position: absolute; left: 0; right: 0; bottom: 0; pointer-events: none; }
 .top > *, .bottom > * { pointer-events: auto; }
@@ -43,6 +46,8 @@
 
 /* ── Rechte Leiste: Reichsweites ── */
 .right { display: grid; justify-items: end; gap: 6px; }
+.flagged { position: relative; display: grid; }
+.flagged :global(.k-dot) { top: -4px; right: -3px; pointer-events: none; }
 .call { display: grid; justify-items: center; gap: 1px; width: 58px; min-height: 52px; padding: 4px 0 6px; margin: 3px; border: 0; background: var(--wood); color: var(--paper); font: 500 13px/1 var(--font-title); cursor: pointer; text-shadow: 0 1px 0 #1f120b;
   box-shadow: inset 0 3px 0 var(--wood-light), inset 0 -4px 0 var(--wood-dark), 0 -3px 0 #1f120b, 0 3px 0 #1f120b, -3px 0 0 #1f120b, 3px 0 0 #1f120b; }
 .call:active { transform: translateY(2px); }
@@ -86,8 +91,18 @@
 .verdict { display: flex; align-items: center; gap: 7px; min-height: 40px; margin: 8px 3px; padding: 5px 9px; background: #f1c4b4; color: #7d2018; font-weight: 700; line-height: 1.15; }
 .verdict[data-ok='true'] { background: #d7e8bb; color: #234d1c; }
 .placingKeys { display: flex; gap: 6px; }
-.placingKeys > button { flex: 1 1 0; padding-left: 6px; padding-right: 6px; min-height: 50px; }
+.placingKeys > button { flex: 1 1 auto; min-width: 0; padding-left: 6px; padding-right: 6px; min-height: 50px; }
 .placingKeys > .placeOk { flex-grow: 1.35; font-size: 19px; }
+/* Schmale Geräte: Drehen zeigt nur sein Zeichen, der Name steht im aria-label. */
+@container (max-width: 389px) {
+  .placingKeys > .turn { flex: 0 0 52px; }
+  .turn > span { display: none; }
+}
+@container (max-width: 350px) {
+  .placingKeys > :first-child img { display: none; }
+  .placingKeys > .placeOk { font-size: 18px; }
+  .gather span { font-size: 13px; letter-spacing: -0.3px; }
+}
 
 @keyframes call { 50% { filter: brightness(1.18); } }
 @keyframes hint { 50% { opacity: 0.15; } }

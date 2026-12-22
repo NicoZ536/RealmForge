@@ -4,7 +4,7 @@
  *   burst(kind, x, y, z)           fertige Effekte (Blätter, Splitter, Münzen, Baustaub, Festkonfetti …)
  *   update(dt); draw(ctx, false)   normale Partikel; draw(ctx, true) leuchtende (nach der Nachtabdunklung)
  */
-export type ParticleKind = 'smoke' | 'spark' | 'sparkle' | 'leaf' | 'chip' | 'dust' | 'coin' | 'berry' | 'clay' | 'straw' | 'confetti' | 'magic' | 'drop';
+export type ParticleKind = 'smoke' | 'spark' | 'sparkle' | 'leaf' | 'chip' | 'dust' | 'coin' | 'berry' | 'clay' | 'straw' | 'confetti' | 'magic' | 'drop' | 'soot';
 
 export type BurstKind = 'wood' | 'stone' | 'food' | 'gold' | 'clay' | 'fiber' | 'build' | 'upgrade' | 'coins' | 'confetti' | 'magic' | 'dust' | 'cheer';
 
@@ -20,12 +20,14 @@ interface KindDef {
   grow: number;
   lit: boolean;
   bounce: boolean;
+  /** Abtrift nach rechts in Pixeln je Sekunde. */
+  wind: number;
 }
 
-const base: KindDef = { colors: ['#fff'], life: [0.5, 0.9], gravity: 160, drag: 1.2, speed: 34, lift: [30, 70], size: 1, grow: 0, lit: false, bounce: true };
+const base: KindDef = { colors: ['#fff'], life: [0.5, 0.9], gravity: 160, drag: 1.2, speed: 34, lift: [30, 70], size: 1, grow: 0, lit: false, bounce: true, wind: 0 };
 
 const KINDS: Record<ParticleKind, KindDef> = {
-  smoke: { ...base, colors: ['#e9e6ee', '#d9d5e0', '#c5c0d0'], life: [1.9, 3.1], gravity: -4, drag: 0.3, speed: 2, lift: [8, 13], size: 2, grow: 1.7, bounce: false },
+  smoke: { ...base, colors: ['#e9e6ee', '#d9d5e0', '#c5c0d0'], life: [1.9, 3.1], gravity: -4, drag: 0.3, speed: 2, lift: [8, 13], size: 2, grow: 1.7, bounce: false, wind: 3.4 },
   spark: { ...base, colors: ['#fff3b0', '#ffc24a', '#ff8b3d'], life: [0.35, 0.8], speed: 22, lift: [24, 60], lit: true },
   sparkle: { ...base, colors: ['#ffffff', '#bff4ff', '#d7b8ff', '#fff0a8'], life: [0.7, 1.3], gravity: -6, drag: 1, speed: 5, lift: [4, 12], lit: true, bounce: false },
   leaf: { ...base, colors: ['#6fae48', '#8cc458', '#4c8a3a', '#b9d468'], life: [0.8, 1.5], gravity: 46, drag: 2.4, speed: 40, lift: [16, 44], size: 2 },
@@ -38,6 +40,7 @@ const KINDS: Record<ParticleKind, KindDef> = {
   confetti: { ...base, colors: ['#f2c14e', '#e4572e', '#5fa8d3', '#7cc36a', '#c79bf2', '#ffffff'], life: [1.3, 2.4], gravity: 64, drag: 1.5, speed: 62, lift: [70, 140], size: 2 },
   magic: { ...base, colors: ['#c9a2ff', '#8f6bff', '#8ff0ff', '#ffffff'], life: [0.7, 1.5], gravity: -18, drag: 1.7, speed: 40, lift: [10, 40], lit: true, bounce: false },
   drop: { ...base, colors: ['#cdeefb', '#7fc4e4'], life: [0.3, 0.6], speed: 20, lift: [28, 50] },
+  soot: { ...base, colors: ['#4b4552', '#5e5764', '#38323f'], life: [3.2, 5.2], gravity: -3, drag: 0.2, speed: 3, lift: [12, 18], size: 5, grow: 4, bounce: false, wind: 5 },
 };
 const NAMES = Object.keys(KINDS) as ParticleKind[];
 const DEFS = NAMES.map((k) => KINDS[k]);
@@ -112,8 +115,7 @@ export class Particles {
       this.vx[i]! *= drag;
       this.vy[i]! *= drag;
       this.vz[i]! -= def.gravity * dt;
-      // Rauch zieht mit dem Wind nach rechts.
-      this.x[i]! += (this.vx[i]! + (this.kind[i] === 0 ? 3.4 : 0)) * dt;
+      this.x[i]! += (this.vx[i]! + def.wind) * dt;
       this.y[i]! += this.vy[i]! * dt;
       this.z[i]! += this.vz[i]! * dt;
       if (this.z[i]! < 0) {

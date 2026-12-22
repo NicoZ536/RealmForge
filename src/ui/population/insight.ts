@@ -7,7 +7,7 @@ import { RESOURCE_MAP } from '../../game/data/resources';
 import { derived, mod } from '../../game/engine/derived';
 import { collectSources } from '../../game/engine/modifiers';
 import { computeRates } from '../../game/engine/rates';
-import { canAfford, capacity, exceedsCapacity, missingText } from '../../game/engine/resources';
+import { canAfford, capacity, missingText } from '../../game/engine/resources';
 import { scaled } from '../../game/engine/staffing';
 import { wageBill } from '../../game/systems/economy';
 import { troopCount } from '../../game/systems/military';
@@ -22,10 +22,10 @@ export type Verdict = 'good' | 'warn' | 'bad';
 
 export const ageName = (age: number): string => AGES[age]?.name ?? '';
 const plural = (n: number, one: string, many: string) => `${long(n)} ${n === 1 ? one : many}`;
-export const people = (n: number): string => plural(n, 'Bürger', 'Bürger');
+export const people = (n: number): string => plural(n, 'Bewohner', 'Bewohner');
 export const places = (n: number): string => plural(n, 'Platz', 'Plätze');
 
-// ───────────────────────────── Einwohner ─────────────────────────────
+// ───────────────────────────── Bewohner ─────────────────────────────
 
 export interface Composition { total: number; cap: number; workers: number; troops: number; free: number; vacant: number }
 
@@ -76,10 +76,10 @@ export function growth(state: GameState): Growth {
     free < 0 ? { id: 'housing', verdict: 'bad', title: 'Wohnraum', text: `${people(-free)} ohne Dach über dem Kopf ziehen fort` }
       : free === 0 ? { id: 'housing', verdict: 'bad', title: 'Wohnraum', text: 'Alle Häuser sind voll' }
         : { id: 'housing', verdict: pop.total / cap > 0.9 ? 'warn' : 'good', title: 'Wohnraum', text: `${places(free)} frei${pop.total / cap > 0.9 ? ', bald wird es eng' : ''}` },
-    supply < POPULATION.declineBelowFood ? { id: 'food', verdict: 'bad', title: 'Versorgung', text: `${lack} fehlt, Bürger verlassen das Reich` }
+    supply < POPULATION.declineBelowFood ? { id: 'food', verdict: 'bad', title: 'Versorgung', text: `${lack} fehlt, Bewohner verlassen das Reich` }
       : supply < 0.98 ? { id: 'food', verdict: 'warn', title: 'Versorgung', text: `${lack} deckt nur ${Math.floor(supply * 100)} % des Bedarfs` }
         : { id: 'food', verdict: 'good', title: 'Versorgung', text: 'Alle werden satt' },
-    happy < POPULATION.declineBelowHappiness ? { id: 'mood', verdict: 'bad', title: 'Zufriedenheit', text: `Unter ${POPULATION.declineBelowHappiness} ziehen Bürger fort` }
+    happy < POPULATION.declineBelowHappiness ? { id: 'mood', verdict: 'bad', title: 'Zufriedenheit', text: `Unter ${POPULATION.declineBelowHappiness} ziehen Bewohner fort` }
       : happy < POPULATION.minHappinessForGrowth ? { id: 'mood', verdict: 'bad', title: 'Zufriedenheit', text: `Unter ${POPULATION.minHappinessForGrowth} zieht niemand zu` }
         : { id: 'mood', verdict: happy < 48 ? 'warn' : 'good', title: 'Zufriedenheit', text: `${signedPercent(growthMood(happy) - 1)} Zuzug` },
   ];
@@ -88,7 +88,7 @@ export function growth(state: GameState): Growth {
   const left = perMinute > 0 ? 1 - pop.growthProgress : 1 + pop.growthProgress;
   return {
     perMinute, reasons,
-    headline: perMinute > 0 ? 'Neue Bürger ziehen zu' : perMinute < 0 ? 'Bürger ziehen fort' : 'Niemand zieht zu',
+    headline: perMinute > 0 ? 'Neue Bewohner ziehen zu' : perMinute < 0 ? 'Bewohner ziehen fort' : 'Niemand zieht zu',
     next: perMinute === 0 ? null : (Math.max(0, left) / Math.abs(perMinute)) * 60,
   };
 }
@@ -213,8 +213,7 @@ export function festival(state: GameState): Festival {
   const blocker = state.age < 1 ? `Feste gibt es ab: ${ageName(1)}`
     : active > 0 ? `Das Fest läuft noch ${duration(active)}`
       : cooldown > 0 ? `Nächstes Fest in ${duration(cooldown)}`
-        : canAfford(state, cost) ? null
-          : exceedsCapacity(state, cost).length > 0 ? `Lager zu klein: ${exceedsCapacity(state, cost).map((r) => RESOURCE_MAP[r].name).join(', ')}` : missingText(state, cost);
+        : canAfford(state, cost) ? null : missingText(state, cost);
   return { cost, blocker, active, cooldown };
 }
 
@@ -232,9 +231,7 @@ export function trainingBlocker(state: GameState, id: ProfessionId): string | nu
   if (state.age < trainingAge(id)) return `Ausbildung gibt es ab: ${ageName(trainingAge(id))}`;
   if (state.population.training[id] >= PRODUCTION.maxTraining) return 'Meisterstufe erreicht';
   const cost = trainingCost(state, id);
-  if (canAfford(state, cost)) return null;
-  const small = exceedsCapacity(state, cost);
-  return small.length > 0 ? `Lager zu klein: ${small.map((r) => RESOURCE_MAP[r].name).join(', ')}` : missingText(state, cost);
+  return canAfford(state, cost) ? null : missingText(state, cost);
 }
 
 /** Stellt der Beruf in mindestens einem seiner Betriebe Waren her? Nur dann wirkt Ausbildung aufs Arbeitstempo. */

@@ -11,7 +11,7 @@ const ITEMS: readonly { id: ScreenId; label: string }[] = [
   { id: 'research', label: 'Forschung' },
   { id: 'map', label: 'Karte' },
 ];
-const FULL_NAMES: Record<ScreenId, string> = { kingdom: 'Königreich', economy: 'Wirtschaft', population: 'Bevölkerung', research: 'Forschung', map: 'Karte' };
+const FULL_NAMES: Record<ScreenId, string> = { kingdom: 'Königreich', economy: 'Wirtschaft', population: 'Volk', research: 'Forschung', map: 'Karte' };
 
 /** Zahl der Dinge, die auf dem jeweiligen Bildschirm auf den Spieler warten. */
 function badges(state: GameState): Record<ScreenId, number> {

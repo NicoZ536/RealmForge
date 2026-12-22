@@ -44,7 +44,7 @@ export const WONDER_IDS: readonly WonderId[] = ['lighthouse', 'sky_cathedral', '
 
 /** Endloses Ruhmesprojekt des Goldenen Zeitalters. */
 export const GLORY: { cost: Cost; growth: number; effectsPerLevel: Effect[] } = {
-  cost: { gold: 5_000_000, marble: 3000, jewelry: 120, crystals: 250 },
+  cost: { gold: 5_000_000, marble: 3000, crystals: 250, brocade: 120, regalia: 25 },
   growth: 1.35,
   effectsPerLevel: [{ mod: 'prod.all', add: 0.02 }],
 };

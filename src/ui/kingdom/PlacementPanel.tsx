@@ -93,7 +93,7 @@ export function PlacementPanel({ placement: p, site }: { placement: Placement; s
       </p>
       <div className={css.placingKeys}>
         <Button variant={placed > 0 ? 'default' : 'danger'} onClick={cancelPlacement} icon={placed > 0 ? 'ui:check' : 'ui:close'} data-testid="place-cancel">{placed > 0 ? 'Fertig' : 'Abbrechen'}</Button>
-        {!(square && def.category === 'decor') && <Button variant="wood" onClick={rotatePlacement} icon="ui:rotate" data-testid="place-rotate">Drehen</Button>}
+        {!(square && def.category === 'decor') && <Button variant="wood" className={css.turn} aria-label="Drehen" onClick={rotatePlacement} icon="ui:rotate" data-testid="place-rotate">Drehen</Button>}
         <Button variant="primary" className={css.placeOk} disabled={problem !== null || unmoved} onClick={build} icon={isNew ? 'ui:hammer' : 'ui:move'} data-testid="place-confirm">
           {isNew ? (line ? `${line.tiles.length} bauen` : 'Bauen') : 'Hierher'}
         </Button>

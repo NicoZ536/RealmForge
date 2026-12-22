@@ -2,10 +2,11 @@ import { useEffect, useState } from 'react';
 import type { ActionResult } from '../../game/types';
 import { confirm, copyText, session, shareExport, toast, useSession, type BackupInfo, type ExportFile, type SlotId, type SlotMeta } from '../../store';
 import { Button, Icon } from '../kit';
+import { saveAndTell } from './save';
 import { ago, ageName, BACKUP_NAMES } from './text';
 import styles from './saves.module.css';
 
-const failed = (error: string): void => toast(error, { tone: 'bad', icon: 'ui:warning', sound: 'error' });
+const failed = (error: string): void => { toast(error, { tone: 'bad', icon: 'ui:warning', sound: 'error' }); };
 type Panel = 'export' | 'backups' | null;
 
 /** Alles, was sich mit einem belegten Platz tun lässt. */
@@ -25,10 +26,7 @@ export function SlotActions({ meta }: { meta: SlotMeta }) {
     if (!result.ok && !(session.getState().phase === 'menu' && session.getState().loadError)) failed(result.error);
     return result.ok;
   };
-  const save = async (): Promise<void> => {
-    if (await session.saveNow()) toast('Dein Reich ist gesichert', { tone: 'good', icon: 'ui:save', sound: 'place' });
-    else failed(session.getState().saveError ?? 'Das Sichern ist nicht gelungen');
-  };
+
   const load = async (): Promise<void> => {
     if (playing && !(await confirm({ title: `„${meta.kingdomName}“ laden?`, text: 'Dein laufendes Reich wird vorher gesichert.', confirm: 'Laden', icon: 'ui:save' }))) return;
     await run(() => session.loadGame(slot));
@@ -45,7 +43,7 @@ export function SlotActions({ meta }: { meta: SlotMeta }) {
   return (
     <div className={styles.actions}>
       {current
-        ? <Button block variant="primary" icon="ui:save" disabled={saving} data-testid="save-now" onClick={() => void save()}>Jetzt speichern</Button>
+        ? <Button block variant="primary" icon="ui:save" disabled={saving} data-testid="save-now" onClick={() => void saveAndTell()}>Jetzt speichern</Button>
         : <Button block variant="primary" icon="ui:play" disabled={busy} data-testid={`load-${slot}`} onClick={() => void load()}>Weiterspielen</Button>}
       <div className={styles.three}>
         <Button small aria-expanded={panel === 'export'} data-pressed={panel === 'export'} data-testid={`export-${slot}`} onClick={() => toggle('export')}><Icon name="ui:export" size={24} />Export</Button>

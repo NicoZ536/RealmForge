@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { PRODUCTION } from '../../game/data/balance';
+import { BUILDING_MAP } from '../../game/data/buildings';
 import { RECIPE_MAP } from '../../game/data/recipes';
 import { RESOURCE_MAP } from '../../game/data/resources';
 import { entries } from '../../game/engine/resources';
@@ -8,6 +9,7 @@ import { activeRecipe, batchInputs, batchOutputs, buildingSpeed, cheer } from '.
 import type { Building, GameState, RecipeDef, RecipeId } from '../../game/types';
 import { act, useGame } from '../../store';
 import { duration, percent } from '../../utils/format';
+import { recipeLock } from '../economy/insight';
 import { ActionButton, Button, CostList, Icon, IconButton, ProgressBar, Section, Stepper } from '../kit';
 import { amount, fullSpeed } from './logic';
 import { RecipeFlow } from './RecipeFlow';
@@ -26,7 +28,16 @@ export function ProductionPanel({ b }: { b: Building }) {
   const [ordering, setOrdering] = useState(false);
   const [wish, setWish] = useState<RecipeId | null>(null);
   const [times, setTimes] = useState(10);
-  if (!current) return null;
+  if (!current || choices.length === 0) {
+    const known = (BUILDING_MAP[b.type].recipes ?? []).map((id) => RECIPE_MAP[id]!);
+    return (
+      <Section title="Herstellung" icon="ui:hammer">
+        <ul className={css.locked} data-testid="recipes-locked">
+          {known.map((r) => <li key={r.id}><Icon name={productIcon(r)} size={32} /><span><b>{r.name}</b>{recipeLock(state, r)}</span></li>)}
+        </ul>
+      </Section>
+    );
+  }
 
   const speed = buildingSpeed(state, b);
   const cheered = b.cheerUntil > state.time;

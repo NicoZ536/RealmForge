@@ -57,7 +57,7 @@ export function MoodFactors({ state, parts, target }: { state: GameState; parts:
                 <div className={s.detail}>
                   {id === 'beauty'
                     ? <>
-                      <p>Blumen, Laternen, Brunnen und Statuen erfreuen das Volk. Je mehr Einwohner, desto mehr Zierde braucht es. Höchstens +{HAPPINESS.beautyCap}.</p>
+                      <p>Blumen, Laternen, Brunnen und Statuen erfreuen das Volk. Je mehr Bewohner, desto mehr Zierde braucht es. Höchstens +{HAPPINESS.beautyCap}.</p>
                       <LeverList levers={[{ id: 'decor', icon: 'building:d_flowers', text: 'Zierde aufstellen', action: { kind: 'build', category: 'decor' } }]} />
                     </>
                     : list.map((src) => <p key={src.name} className={s.source}>{src.name}<b className={src.value >= 0 ? 'k-good' : 'k-bad'}>{points(src.value)}</b></p>)}
@@ -93,10 +93,10 @@ const EXPLAIN: Record<Factor['id'], string> = {
   food: 'Volle Teller sind das Mindeste. Brot und Fleisch bringen Abwechslung und heben die Stimmung weiter.',
   housing: 'Sind mehr als 90 % der Plätze belegt, wird es eng und die Freude am eigenen Heim schwindet.',
   taxes: 'Je höher der Steuersatz, desto größer der Unmut. Wähle, was dir wichtiger ist.',
-  security: 'Bewaffnete Wachen schützen vor Räubern. Der Bedarf wächst mit jedem Einwohner.',
-  religion: 'Jeder Bürger möchte einen Ort zum Beten. Nur besetzte Gotteshäuser zählen.',
+  security: 'Bewaffnete Wachen schützen vor Räubern. Der Bedarf wächst mit jedem Bewohner.',
+  religion: 'Jeder Bewohner möchte einen Ort zum Beten. Nur besetzte Gotteshäuser zählen.',
   entertainment: 'Märkte und Gasthäuser vertreiben die Langeweile, sofern dort jemand arbeitet.',
-  health: 'Heiler halten das Volk gesund. Jedes Haus versorgt nur eine begrenzte Zahl Bürger.',
+  health: 'Heiler halten das Volk gesund. Jedes Haus versorgt nur eine begrenzte Zahl Bewohner.',
   work: 'Pünktlicher Lohn, Beschäftigung und gute Ausbildung machen stolz auf die eigene Arbeit.',
 };
 
@@ -108,7 +108,7 @@ function Detail({ state, factor: f }: { state: GameState; factor: Factor }) {
     <div className={s.detail}>
       <p>{EXPLAIN[f.id]}</p>
       <p className={s.source}>Möglich sind<b>{points(f.min)} bis {points(f.max)}</b></p>
-      {cover && <p className={s.source}>{f.id === 'security' ? 'Sicherheit' : 'Versorgte Bürger'}<b>{short(Math.min(cover.have, f.id === 'security' ? Infinity : cover.need))} von {short(Math.ceil(cover.need))}</b></p>}
+      {cover && <p className={s.source}>{f.id === 'security' ? 'Sicherheit' : 'Versorgte Bewohner'}<b>{short(Math.min(cover.have, f.id === 'security' ? Infinity : cover.need))} von {short(Math.ceil(cover.need))}</b></p>}
       {bonus.map((src) => <p key={src.name} className={s.source}>{src.name}<b className={src.value >= 0 ? 'k-good' : 'k-bad'}>{points(src.value)}</b></p>)}
       {f.id === 'taxes' ? <TaxChoice state={state} /> : <LeverList levers={levers} empty="Dieser Wunsch ist erfüllt." />}
     </div>

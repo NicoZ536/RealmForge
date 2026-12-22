@@ -5,10 +5,11 @@ import { claimBlocker, currentExploration, exploreBlocker } from '../../game/sys
 import type { GameState, RegionId } from '../../game/types';
 import { openSheet } from '../../store';
 import { duration } from '../../utils/format';
-import { Icon, ProgressBar } from '../kit';
-import { armyJourney, mapView, regionPhase, scoutJourney, viewKey, type RegionPhase } from './queries';
+import { calm, Icon, ProgressBar } from '../kit';
+import { armyJourney, bandTone, mapView, regionPhase, scoutJourney, viewKey, type RegionPhase } from './queries';
 import * as S from './mapsprites';
-import { AREAS, composeMap, isRegion, MAP_RATIO, spotOf, terrain, type Area, type Spot } from './worldmap';
+import { paint } from './painter';
+import { AREAS, isRegion, MAP_RATIO, spotOf, type Area, type Spot } from './worldmap';
 import css from './map.module.css';
 
 const openArea = (area: Area): void => {
@@ -38,9 +39,16 @@ const stampAt = (ctx: CanvasRenderingContext2D, s: S.Stamp, x: number, y: number
   ctx.restore();
 };
 
+/** Gebiet je Kartenpixel nach Kartenbreite; liegt vor, sobald die Karte einmal gemalt ist. */
+const owners = new Map<number, Uint8Array>();
+/** Zuletzt gemalte Karte: Beim Zurückkehren steht sie ohne Wartezeit wieder da. */
+let last: { key: string; image: ImageData } | null = null;
+
 /** Umriss eines Gebiets als Pixelliste; hebt das angetippte Land hervor. */
 function outline(width: number, area: number): number[] {
-  const { owner, height } = terrain(width), out: number[] = [];
+  const owner = owners.get(width), out: number[] = [];
+  if (!owner) return out;
+  const height = owner.length / width;
   for (let y = 1; y < height - 1; y++) for (let x = 1; x < width - 1; x++) {
     const i = y * width + x;
     if (owner[i] === area && (owner[i - 1] !== area || owner[i + 1] !== area || owner[i - width] !== area || owner[i + width] !== area)) out.push(x, y);
@@ -97,8 +105,6 @@ function animate(ctx: CanvasRenderingContext2D, W: number, H: number, frame: num
   }
 }
 
-const calm = (): boolean => document.documentElement.classList.contains('reduced-motion') || matchMedia('(prefers-reduced-motion: reduce)').matches;
-
 // ───────────────────────────── Karte ─────────────────────────────
 
 export function WorldMap({ state }: { state: GameState }) {
@@ -124,14 +130,20 @@ export function WorldMap({ state }: { state: GameState }) {
 
   useEffect(() => {
     if (W === 0) return undefined;
-    const timer = setTimeout(() => {
-      const ctx = base.current?.getContext('2d');
-      if (!ctx) return;
-      const pix = composeMap(terrain(W), live.current.view);
-      ctx.putImageData(new ImageData(new Uint8ClampedArray(pix.rgba), pix.width, pix.height), 0, 0);
+    const show = (image: ImageData) => {
+      base.current?.getContext('2d')?.putImageData(image, 0, 0);
       setPainted(true);
-    }, 0);
-    return () => clearTimeout(timer);
+    };
+    const stamp = `${W}/${key}`;
+    if (last?.key === stamp) { show(last.image); return undefined; }
+    let current = true;
+    void paint({ kind: 'map', width: W, view: live.current.view }).then(({ rgba, width, height, owner }) => {
+      if (owner) owners.set(width, owner);
+      if (!current || typeof ImageData === 'undefined') return;
+      last = { key: stamp, image: new ImageData(rgba, width, height) };
+      show(last.image);
+    });
+    return () => { current = false; };
   }, [W, key]);
 
   useEffect(() => {
@@ -148,7 +160,9 @@ export function WorldMap({ state }: { state: GameState }) {
 
   const areaAt = (e: MouseEvent): Area | null => {
     const r = e.currentTarget.getBoundingClientRect(), x = Math.floor((e.clientX - r.left) / 2), y = Math.floor((e.clientY - r.top) / 2);
-    const { owner } = terrain(W), hit = (dx: number, dy: number): Area | undefined => (x + dx < 0 || y + dy < 0 || x + dx >= W || y + dy >= H ? undefined : AREAS[owner[(y + dy) * W + x + dx]!]);
+    const owner = owners.get(W);
+    if (!owner) return null;
+    const hit = (dx: number, dy: number): Area | undefined => (x + dx < 0 || y + dy < 0 || x + dx >= W || y + dy >= H ? undefined : AREAS[owner[(y + dy) * W + x + dx]!]);
     // Knapp daneben im Wasser zählt noch zur nächsten Küste
     for (let r = 0; r <= 12; r += 3) for (const [dx, dy] of [[0, 0], [r, 0], [-r, 0], [0, -r], [0, r], [r, -r], [-r, -r], [r, r], [-r, r]] as const) { const found = hit(dx, dy); if (found) return found; }
     return null;
@@ -168,7 +182,7 @@ export function WorldMap({ state }: { state: GameState }) {
           {KINGDOM_IDS.filter((id) => state.kingdoms[id].discovered).map((id) => {
             const def = KINGDOM_MAP[id], conflict = state.kingdoms[id].conflict !== null;
             return (
-              <Label key={id} area={id} width={W * 2} text={def.name} kind="kingdom" dy={18} tone={def.crest.bg} hint={`Nachbarreich${conflict ? ', fordert Tribut' : ''}`}>
+              <Label key={id} area={id} width={W * 2} text={def.name} kind="kingdom" dy={18} tone={bandTone(def.crest.bg)} hint={`Nachbarreich${conflict ? ', fordert Tribut' : ''}`}>
                 {conflict && <span className={css.labelAlert}><Icon name="ui:warning" size={16} />Forderung</span>}
               </Label>
             );

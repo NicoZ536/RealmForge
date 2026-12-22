@@ -282,8 +282,8 @@ export class Pix implements PixelRaster {
     return this;
   }
   /** Verändert jede deckende Farbe. */
-  map(fn: (c: number, x: number, y: number) => number): this {
-    for (let y = 0; y < this.height; y++) for (let x = 0; x < this.width; x++) {
+  map(fn: (c: number, x: number, y: number) => number, from = 0, to = this.height): this {
+    for (let y = from; y < to; y++) for (let x = 0; x < this.width; x++) {
       const o = (y * this.width + x) * 4;
       if (this.rgba[o + 3] === 0) continue;
       const c = fn(this.color(x, y), x, y);

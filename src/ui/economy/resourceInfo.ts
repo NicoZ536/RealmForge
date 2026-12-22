@@ -20,7 +20,7 @@ export interface FlowLine {
 }
 
 const COMMON: Record<string, string> = {
-  Bevölkerung: 'ui:population', Steuern: 'happy:taxes', Gebäudeerträge: 'ui:coins', Löhne: 'happy:work', Unterhalt: 'ui:hammer', Militär: 'ui:sword', Truppen: 'ui:shield',
+  Bewohner: 'ui:population', Steuern: 'happy:taxes', Gebäudeerträge: 'ui:coins', Löhne: 'happy:work', Unterhalt: 'ui:hammer', Militär: 'ui:sword', Truppen: 'ui:shield',
 };
 
 /** Fasst gleichartige Gebäude zusammen, größter Posten zuerst. */

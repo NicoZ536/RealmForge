@@ -8,7 +8,7 @@ import type {
   ActionResult, BuildingTypeId, Cost, GameState, KingdomId, MarketEntry, MerchantOffer, RegionId, ResourceDef, ResourceId, TradeContract,
   TradeRoute, TradeState,
 } from '../types';
-import { mod } from '../engine/derived';
+import { fullMod, mod } from '../engine/derived';
 import { addEffect, addLog, nextId } from '../engine/effects';
 import { unmetRequirements } from '../engine/metrics';
 import { computeRates } from '../engine/rates';
@@ -40,14 +40,19 @@ export const hasMarket = (state: GameState): boolean => marketLevel(state) > 0;
 export function spreads(state: GameState): { sell: number; buy: number } {
   const sell = MARKET.sellSpread * Math.max(0.3, 1 + mod(state, 'trade.sell'));
   const buy = MARKET.buySpread / Math.max(0.3, 1 + mod(state, 'trade.buy'));
-  // Der Mindestabstand schließt Gewinne durch reines Hin- und Herhandeln aus.
-  return { sell, buy: Math.max(buy, sell * MARKET.minSpreadRatio) };
+  // Der Mindestabstand schließt Gewinne durch reines Hin- und Herhandeln aus. Er bemisst sich am bestmöglichen Verkaufspreis,
+  // damit niemand bei ruhendem Marktplatz günstiger einkauft und nach dem Fortsetzen teurer verkauft.
+  const best = MARKET.sellSpread * Math.max(0.3, 1 + fullMod(state, 'trade.sell'));
+  return { sell, buy: Math.max(buy, best * MARKET.minSpreadRatio) };
 }
 
-/** Markttiefe: Warenwert, der den Nachfrage-Index um den Faktor e bewegt. */
+/**
+ * Markttiefe: Warenwert, der den Nachfrage-Index um den Faktor e bewegt. Handelshaus und Hafen zählen mit ihrer Stufe,
+ * nicht mit ihrer Besetzung: Sonst ließe sich die Tiefe zwischen Kauf und Verkauf kostenlos umschalten.
+ */
 export function marketDepth(state: GameState): number {
   const level = Math.max(1, marketLevel(state));
-  return (MARKET.depthByAge[state.age] ?? 250) * (1 + MARKET.depthPerLevel * (level - 1)) * Math.max(0.2, 1 + mod(state, 'trade.capacity'));
+  return (MARKET.depthByAge[state.age] ?? 250) * (1 + MARKET.depthPerLevel * (level - 1)) * Math.max(0.2, 1 + fullMod(state, 'trade.capacity'));
 }
 
 /** Waren, die auf dem Markt geführt werden. */
@@ -212,7 +217,7 @@ export function sell(state: GameState, res: ResourceId, amount: number): ActionR
   if (deal.gold > freeSpace(state, 'gold') + EPS) return fail('So viel Gold passt nicht mehr in deine Schatztruhen');
   const entry = entryFor(state, res);
   spend(state, { [res]: Math.min(amount, state.resources[res]) });
-  gain(state, 'gold', deal.gold);
+  gain(state, 'gold', deal.gold, 'trade');
   entry.demand = deal.demandAfter;
   bookSale(state, res, amount, deal.gold);
   emit({ type: 'coins' });
@@ -227,7 +232,7 @@ export function buy(state: GameState, res: ResourceId, amount: number): ActionRe
   const deal = previewBuy(state, res, amount);
   if (state.resources.gold + EPS < deal.gold) return fail('Nicht genug Gold');
   const entry = entryFor(state, res);
-  spend(state, { gold: Math.min(deal.gold, state.resources.gold) });
+  spend(state, { gold: Math.min(deal.gold, state.resources.gold) }, 'trade');
   gain(state, res, amount);
   entry.demand = deal.demandAfter;
   bookPurchase(state, amount, deal.gold);
@@ -314,8 +319,8 @@ export function acceptOffer(state: GameState, id: number): ActionResult {
   const blocker = offerBlocker(state, offer);
   if (blocker) return fail(blocker);
   const { give, get } = offer;
-  spend(state, { [give.res]: give.amount });
-  gain(state, get.res, get.amount);
+  spend(state, { [give.res]: give.amount }, 'trade');
+  gain(state, get.res, get.amount, 'trade');
   if (give.res === 'gold') bookPurchase(state, get.amount, give.amount);
   else if (get.res === 'gold') bookSale(state, give.res, give.amount, get.amount);
   state.trade.offers = state.trade.offers.filter((o) => o.id !== id);
@@ -396,9 +401,9 @@ export function fulfillContract(state: GameState, id: number): ActionResult {
   if (!contract) return fail('Dieser Auftrag besteht nicht mehr');
   const blocker = contractBlocker(state, contract);
   if (blocker) return fail(blocker);
-  spend(state, contract.wants);
-  gain(state, 'gold', contract.rewardGold);
-  for (const [res, amount] of entries(contract.reward ?? {})) gain(state, res, amount);
+  spend(state, contract.wants, 'contract');
+  gain(state, 'gold', contract.rewardGold, 'contract');
+  for (const [res, amount] of entries(contract.reward ?? {})) gain(state, res, amount, 'contract');
   for (const [res, amount] of entries(contract.wants)) {
     count(state, 'sold.count', amount);
     count(state, `sold.${res}`, amount);
@@ -566,14 +571,14 @@ function runRoute(state: GameState, route: TradeRoute): NonNullable<TradeRoute['
     const fits = Math.min(amount, Math.floor(freeSpace(state, 'gold') / unit));
     if (fits < minimum) return 'storageFull';
     spend(state, { [res]: Math.min(fits, state.resources[res]) });
-    gain(state, 'gold', fits * unit);
+    gain(state, 'gold', fits * unit, 'route');
     bookSale(state, res, fits, fits * unit);
   } else {
     const amount = Math.floor(Math.min(load, freeSpace(state, res)) + EPS);
     if (amount < minimum) return 'storageFull';
     const affordable = Math.min(amount, Math.floor(state.resources.gold / unit));
     if (affordable < minimum) return 'noGold';
-    spend(state, { gold: Math.min(affordable * unit, state.resources.gold) });
+    spend(state, { gold: Math.min(affordable * unit, state.resources.gold) }, 'route');
     gain(state, res, affordable);
     bookPurchase(state, affordable, affordable * unit);
   }

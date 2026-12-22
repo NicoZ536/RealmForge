@@ -74,7 +74,9 @@ function produce(state: GameState, b: Building, dt: number, global: number): voi
   }
   let recipe = activeRecipe(b);
   if (!recipe) {
-    b.status = 'idle';
+    // Bibliothek und Heilerhaus dienen dem Reich auch, bevor sie eine Ware herstellen können.
+    const def = BUILDING_MAP[b.type];
+    b.status = def.service || def.researchSpeed ? 'active' : 'idle';
     return;
   }
   let budget = dt;
@@ -94,6 +96,7 @@ function produce(state: GameState, b: Building, dt: number, global: number): voi
         state.resources[res] = Math.max(0, state.resources[res] - amount);
         count(state, `consumed.${res}`, amount);
       }
+      b.batchPaid = inputs;
       b.running = true;
       b.progress = 0;
     }
@@ -108,6 +111,7 @@ function produce(state: GameState, b: Building, dt: number, global: number): voi
       gain(state, res, amount);
       count(state, `produced.${res}`, amount);
     }
+    b.batchPaid = null;
     b.running = false;
     b.progress = 0;
     const order = b.queue[0];

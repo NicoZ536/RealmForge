@@ -18,7 +18,7 @@ import { availableRecipes } from '../../game/systems/buildings';
 import { diet, freeCitizens, happinessTarget } from '../../game/systems/population';
 import { activeRecipe, batchInputs, batchOutputs, buildingSpeed, globalSpeed } from '../../game/systems/production';
 import { canBuyGood, hasMarket, maxBuy, maxSell, partnerBlocker, previewRoute, routeLimit } from '../../game/systems/trade';
-import type { Building, BuildingTypeId, Cost, GameState, RecipeDef, ResourceDef, ResourceId, TaxLevel } from '../../game/types';
+import type { Building, BuildingTypeId, Cost, GameState, GoldReason, RecipeDef, ResourceDef, ResourceId, TaxLevel } from '../../game/types';
 import { duration, percent, rate, short } from '../../utils/format';
 
 const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
@@ -160,7 +160,7 @@ function steadyRates(state: GameState, shops: readonly Workshop[]): Rates {
     for (const [res, v] of entries(s.outputs)) add(res, v * s.flow, name, s.b.uid);
     for (const [res, v] of entries(s.inputs)) add(res, -v * s.flow, name, s.b.uid);
   }
-  for (const [res, v] of entries(diet(state))) add(res, -v, 'Bevölkerung', null);
+  for (const [res, v] of entries(diet(state))) add(res, -v, 'Bewohner', null);
   for (const part of goldFlow(state).parts) add('gold', part.perMinute, part.label, null);
   add('food', -troopSupplyPerMinute(state), 'Truppen', null);
   for (const id of RESOURCE_IDS) rates[id].net = rates[id].produced - rates[id].consumed;
@@ -385,7 +385,7 @@ export function billLines(state: GameState, id: 'taxes' | 'buildings' | 'wages' 
     const sum = raw.reduce((n, l) => n + l.count * l.pay, 0);
     return byAmount(raw.map(({ pay, ...l }) => ({ ...l, perMinute: sum > 0 ? (l.count * pay * total) / sum : 0 })));
   }
-  if (id === 'taxes') return [{ icon: 'ui:population', label: 'Einwohner', count: state.population.total, perMinute: total }];
+  if (id === 'taxes') return [{ icon: 'ui:population', label: 'Bewohner', count: state.population.total, perMinute: total }];
   const map = new Map<BuildingTypeId, { count: number; value: number }>();
   for (const b of built) {
     const def = BUILDING_MAP[b.type];
@@ -403,6 +403,47 @@ export function routeGold(state: GameState): number {
   const limit = routeLimit(state);
   return state.trade.routes.reduce((sum, r, i) =>
     (r.active && i < limit && !partnerBlocker(state, r.partner) ? sum + previewRoute(state, r.partner, r.mode, r.res, r.amount).goldPerMinute : sum), 0);
+}
+
+/** Beschriftung der Anlässe im Kassenbuch: als Einnahme und als Ausgabe. */
+const BOOK_LABELS: Record<GoldReason, { icon: string; income: string; expense: string }> = {
+  taxes: { icon: 'ui:crown', income: 'Steuern', expense: 'Steuern' },
+  buildings: { icon: 'building:market', income: 'Gebäudeerträge', expense: 'Gebäude' },
+  wages: { icon: 'happy:work', income: 'Löhne', expense: 'Löhne' },
+  upkeep: { icon: 'ui:storage', income: 'Unterhalt', expense: 'Gebäudeunterhalt' },
+  military: { icon: 'ui:sword', income: 'Kriegsbeute', expense: 'Militär' },
+  trade: { icon: 'ui:trade', income: 'Handel am Markt', expense: 'Einkauf am Markt' },
+  route: { icon: 'ui:route', income: 'Handelsrouten', expense: 'Einkauf auf Routen' },
+  contract: { icon: 'ui:scroll', income: 'Aufträge', expense: 'Aufträge' },
+  gather: { icon: 'gather:gold', income: 'Von Hand kassiert', expense: 'Von Hand' },
+  reward: { icon: 'ui:quest', income: 'Aufgaben und Aufstiege', expense: 'Aufgaben' },
+  event: { icon: 'ui:event', income: 'Ereignisse', expense: 'Ereignisse' },
+  raid: { icon: 'ui:shield', income: 'Abgewehrte Überfälle', expense: 'Geraubt' },
+  build: { icon: 'ui:hammer', income: 'Erstattung aus Bauten', expense: 'Bau und Ausbau' },
+  research: { icon: 'nav:research', income: 'Erstattete Forschung', expense: 'Forschung' },
+  region: { icon: 'nav:map', income: 'Regionen', expense: 'Regionen' },
+  diplomacy: { icon: 'ui:treaty', income: 'Diplomatie', expense: 'Diplomatie' },
+  people: { icon: 'ui:population', income: 'Volk', expense: 'Feste und Ausbildung' },
+  tools: { icon: 'ui:builder', income: 'Werkzeuge', expense: 'Werkzeuge' },
+  realm: { icon: 'ui:star', income: 'Reich', expense: 'Zeitalter und Talente' },
+  wonder: { icon: 'building:wonder', income: 'Weltwunder', expense: 'Weltwunder' },
+  other: { icon: 'res:gold', income: 'Sonstiges', expense: 'Sonstiges' },
+};
+export interface BookLine { id: GoldReason; icon: string; label: string; amount: number }
+export interface HourBook { income: BookLine[]; expense: BookLine[]; earned: number; spent: number }
+
+/** Tatsächlich gebuchtes Gold der letzten Stunde nach Anlass, größte Posten zuerst. */
+export function hourBook(state: GameState): HourBook {
+  const oldest = Math.floor(state.time / ECONOMY.bookPage) - ECONOMY.bookPages;
+  const pages = state.economy.goldBook.filter((p) => p.at > oldest);
+  const side = (kind: 'income' | 'expense'): BookLine[] =>
+    (Object.keys(BOOK_LABELS) as GoldReason[])
+      .map((id) => ({ id, icon: BOOK_LABELS[id].icon, label: BOOK_LABELS[id][kind], amount: pages.reduce((sum, p) => sum + (p[kind][id] ?? 0), 0) }))
+      .filter((l) => l.amount >= 0.5)
+      .sort((a, b) => b.amount - a.amount);
+  const income = side('income'), expense = side('expense');
+  const total = (list: readonly BookLine[]) => list.reduce((sum, l) => sum + l.amount, 0);
+  return { income, expense, earned: total(income), spent: total(expense) };
 }
 
 // ───────────────────────────── Handel ─────────────────────────────

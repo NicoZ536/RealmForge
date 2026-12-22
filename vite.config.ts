@@ -20,7 +20,7 @@ export default defineConfig({
         lang: 'de',
         start_url: './',
         scope: './',
-        id: './',
+        // Ohne `id` gilt die Startadresse samt Unterpfad. './' bezöge sich auf die Domainwurzel, die sich alle Pages-Apps eines Kontos teilen.
         display: 'fullscreen',
         display_override: ['fullscreen', 'standalone'],
         orientation: 'portrait',

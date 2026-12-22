@@ -13,6 +13,20 @@ const fail = (error: string): { ok: false; error: string } => ({ ok: false, erro
 export const hasWonderSite = (state: GameState): boolean => state.buildings.some((b) => b.type === 'wonder' && b.level > 0);
 /** Weltwunder, an dem gerade gebaut wird. */
 export const activeWonder = (state: GameState): WonderId | null => WONDER_IDS.find((id) => state.wonders[id].buildLeft > 0) ?? null;
+/** Weltwunder auf dem Bauplatz: das gerade wachsende, sonst das am weitesten gediehene unvollendete, sonst ein vollendetes. */
+export function siteWonder(state: GameState): WonderId | null {
+  if (!hasWonderSite(state)) return null;
+  const rank = (id: WonderId): number => {
+    const { stage, buildLeft } = state.wonders[id];
+    return buildLeft > 0 ? 100 : stage === 0 ? 0 : stage < WONDER_MAP[id].stages.length ? 50 + stage : 1;
+  };
+  return WONDER_IDS.filter((id) => rank(id) > 0).sort((a, b) => rank(b) - rank(a))[0] ?? null;
+}
+/** Begonnene und vollendete Weltwunder, die nicht (mehr) auf dem Bauplatz stehen. Sie bleiben als feste Kulisse am Rand des Reichs sichtbar. */
+export const wondersBeyond = (state: GameState): WonderId[] => {
+  const site = siteWonder(state);
+  return WONDER_IDS.filter((id) => id !== site && state.wonders[id].stage > 0);
+};
 export const nextWonderStage = (state: GameState, id: WonderId): WonderDef['stages'][number] | null =>
   WONDER_MAP[id].stages[state.wonders[id].stage] ?? null;
 
@@ -56,7 +70,7 @@ export function startWonderStage(state: GameState, id: WonderId): ActionResult {
   const stage = nextWonderStage(state, id);
   const cost = wonderStageCost(state, id);
   if (!stage || !cost) return fail('Dieses Weltwunder ist vollendet');
-  spend(state, cost);
+  spend(state, cost, 'wonder');
   state.wonders[id].buildLeft = stage.time;
   addLog(state, 'ui:crown', `Baubeginn: ${stage.name} (${WONDER_MAP[id].name}).`, 'neutral');
   return { ok: true, value: undefined };
@@ -106,7 +120,7 @@ export function gloryBlocker(state: GameState): string | null {
 export function buildGlory(state: GameState): ActionResult<number> {
   const blocker = gloryBlocker(state);
   if (blocker) return fail(blocker);
-  spend(state, gloryCost(state));
+  spend(state, gloryCost(state), 'wonder');
   state.gloryLevel++;
   touch(state);
   count(state, 'glory');

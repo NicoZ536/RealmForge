@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act as flush, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { KINGDOM_IDS } from '../../src/game/data/kingdoms';
+import { KINGDOM_IDS, KINGDOM_MAP } from '../../src/game/data/kingdoms';
 import { REGION_IDS } from '../../src/game/data/regions';
 import { EXPEDITIONS, TROOP_IDS } from '../../src/game/data/troops';
 import { touch } from '../../src/game/engine/derived';
@@ -15,9 +15,11 @@ import { BattleDialog } from '../../src/ui/dialogs/BattleDialog';
 import { cast } from '../../src/ui/map/BattleScene';
 import { FIGURE_H, FIGURE_W, trooper } from '../../src/ui/map/figures';
 import {
-  armyJourney, battleSides, campaigns, defenseOf, exploreNeeds, expeditionOf, lineup, mapView, markReportRead, regionPhase, squadSize, suggestSquad, viewKey,
+  armyJourney, battleSides, campaigns, defenseOf, exploreNeeds, expeditionOf, lineup, bandTone, BAND_INK, contrast, mapView, markReportRead, regionPhase, squadSize, suggestSquad, viewKey,
 } from '../../src/ui/map/queries';
 import { AREAS, routeTo, spotOf, terrain } from '../../src/ui/map/worldmap';
+import { runPaint } from '../../src/ui/map/paint-jobs';
+import { paint } from '../../src/ui/map/painter';
 import { MapScreen } from '../../src/ui/screens/MapScreen';
 import { KingdomSheet } from '../../src/ui/sheets/KingdomSheet';
 import { RegionSheet } from '../../src/ui/sheets/RegionSheet';
@@ -43,6 +45,26 @@ describe('Weltkarte', () => {
         expect(t.owner[Math.floor((y / 100) * t.height) * width + Math.floor((x / 100) * width)], area).toBe(i);
       }
     }
+  });
+  it('hält Schrift auf jedem Wappenband lesbar', () => {
+    for (const id of KINGDOM_IDS) for (const ink of ['#fff8e6', BAND_INK]) expect(contrast(bandTone(KINGDOM_MAP[id].crest.bg), ink), `${id} ${ink}`).toBeGreaterThanOrEqual(4.5);
+    // Was schon lesbar ist, behält seine Wappenfarbe.
+    expect(bandTone(KINGDOM_MAP.aldermark.crest.bg)).toBe(KINGDOM_MAP.aldermark.crest.bg);
+  });
+  it('malt ohne Worker einzeln nacheinander und nie im selben Zug', async () => {
+    let done = 0;
+    const jobs = (['court:sunhold', 'parade'] as const).map((scene) => paint({ kind: 'scene', scene }).then((r) => { done++; return r; }));
+    await Promise.resolve();
+    expect(done).toBe(0);
+    await jobs[0];
+    expect(done).toBe(1);
+    const [court] = await Promise.all(jobs);
+    expect(court!.rgba).toHaveLength(court!.width * court!.height * 4);
+  });
+  it('liefert zur gemalten Karte das Gebiet je Pixel', () => {
+    const map = runPaint({ kind: 'map', width: 160, view: mapView(demo(2)) });
+    expect(map.owner).toEqual(new Uint8Array(terrain(160).owner));
+    expect(map.rgba).toHaveLength(map.width * map.height * 4);
   });
   it('malt nur bei sichtbaren Änderungen neu', () => {
     const s = demo(2), before = viewKey(mapView(s));

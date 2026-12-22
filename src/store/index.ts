@@ -3,7 +3,7 @@
  *
  * ── Start (App.tsx) ────────────────────────────────────────────────────────────────────────────
  *   audio.install();                 // Tonfreigabe bei der ersten Berührung, Pause im Hintergrund
- *   registerPwa();                   // aus services/pwa: Service Worker
+ *   registerPwa();                   // Service Worker; meldet neue Versionen im laufenden Spiel einmal per Toast
  *   void session.boot();             // Speicher, Einstellungen, Plätze → phase 'menu'
  *   audio.setScene({ mode, age, night, population });  // bei Änderungen, gern jede Sekunde
  *
@@ -14,6 +14,7 @@
  *                                    Beim Laden ist phase dabei 'loading', nach einer Rückkehr zur App weiterhin 'playing'.
  *   useSession(s => s.blocked)       Spiel läuft in einem anderen Tab → Hinweis, Knopf: session.takeOver()
  *   useSession(s => s.persistent)    falsch = privater Modus, es wird nichts dauerhaft gesichert → Export empfehlen
+ *   useSession(s => s.stuck)         Gerätespeicher antwortet nicht, Plätze unbekannt → session.retryStorage() | playWithoutStorage()
  *   useSession(s => s.saveStatus)    'idle' | 'saving' | 'error', dazu saveError (deutscher Text) und lastSavedAt (ms)
  *   useSession(s => s.loadError)     {slot, code, message, backup} | null → backup ? session.restoreBackup(backup) : session.deleteSlot(slot)
  *   session.newGame(slot, {kingdomName, rulerName}) · loadGame(slot) · continueLast() · saveNow() · exitToMenu()
@@ -44,7 +45,8 @@
  *                                    Anzeigen und mit closeDialog(id) abräumen; bei kind 'confirm' closeDialog(id, true|false).
  *   openEvent(uid)                   legt ein mit „Später“ verschobenes Ereignis (state.events.pending) erneut vor
  *   await confirm({title, text, confirm?, cancel?, danger?, icon?}) → boolean
- *   toast(text, {tone?, icon?, goto?, sound?}) · dismissToast(id)            höchstens drei, gleiche Texte zählen hoch (count)
+ *   toast(text, {tone?, icon?, goto?, sound?, urgent?}) · dismissToast(id)   höchstens drei, gleiche Texte zählen hoch (count);
+ *                                    hinter Dialogen warten sie, nur `urgent` (Antwort auf einen Tipp) erscheint darüber
  *
  * ── Bauen ──────────────────────────────────────────────────────────────────────────────────────
  *   beginBuild(type, near?) · beginMove(uid)   setzt ui.placement auf den nächsten freien Platz
@@ -56,14 +58,10 @@
  *   useSettings() / useSettings(s => s.showGrid) · updateSettings({music: 0.4})   wirkt sofort, sichert von selbst
  *   onSignal(fn)                     Signale der Simulation für Partikel und Zahlenflug; liefert die Abmeldefunktion.
  *                                    Töne, Toasts und Dialoge dazu erzeugt die Laufzeit bereits selbst.
- *   usePwa()                         {updateReady, offlineReady}; Knopf „Aktualisieren“: updateApp()
- *   shouldSuggestInstall(), isStandalone(), tryLockPortrait()
+ *   usePwa()                         {updateReady, offlineReady}; Knopf „Aktualisieren“: updateApp() sichert und lädt neu
+ *   shouldSuggestInstall(), isStandalone()
  *   loadFlag(name) · saveFlag(name, wert)   kleine dauerhafte Merker, z. B. weggetippte Hinweise (Promise)
  */
-import { useSyncExternalStore } from 'react';
-import { applyUpdate, pwa, type PwaState } from '../services/pwa';
-import { session } from './session';
-
 export { act, beginBuild, beginMove, confirmPlacement, placementCheck, type ActOptions } from './act';
 export { game, useGame, useGameValue } from './game';
 export { session, useSession, type Phase, type SessionState } from './session';
@@ -78,11 +76,6 @@ export type { OfflineReport } from './offline';
 export type { BackupInfo, BackupReason, SlotId, SlotMeta } from '../services/storage';
 export { loadFlag, saveFlag, SLOTS } from '../services/storage';
 export { copyText, shareExport, type ExportFile } from '../services/transfer';
-export { isIos, isStandalone, registerPwa, shouldSuggestInstall, tryLockPortrait } from '../services/pwa';
+export { isIos, isStandalone, shouldSuggestInstall } from '../services/pwa';
 export { audio, type SfxName } from '../audio';
-
-export const usePwa = (): PwaState => useSyncExternalStore(pwa.subscribe, pwa.getState, pwa.getState);
-
-/** Sichert und startet die neue Version. Falsch, wenn das Sichern misslang oder nichts bereitliegt. */
-export const updateApp = (): Promise<boolean> =>
-  applyUpdate(async () => (session.getState().phase === 'playing' ? session.saveNow() : true));
+export { registerPwa, updateApp, usePwa } from './update';

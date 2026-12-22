@@ -19,15 +19,15 @@
   box-shadow: inset 0 var(--px) 0 var(--lo), 0 calc(-1 * var(--px)) 0 var(--edge), 0 var(--px) 0 var(--edge), calc(-1 * var(--px)) 0 0 var(--edge), var(--px) 0 0 var(--edge);
 }
 .k-btn:disabled { --bg: #cbbb97; --hi: #d9caa8; --lo: #ab9a75; --fg: #7a6a50; cursor: default; }
-.k-btn--primary { --bg: var(--green); --hi: var(--green-light); --lo: var(--green-dark); --fg: #fffbe8; --edge: #1d3a1b; text-shadow: 0 2px 0 #1d3a1b; }
+.k-btn--primary { --bg: var(--green-deep); --hi: var(--green-light); --lo: #295623; --fg: #fffbe8; --edge: #1d3a1b; text-shadow: 0 2px 0 #1d3a1b; }
 .k-btn--gold { --bg: var(--gold); --hi: var(--gold-light); --lo: var(--gold-dark); --fg: #45290a; --edge: #4d300c; }
-.k-btn--danger { --bg: var(--red); --hi: var(--red-light); --lo: var(--red-dark); --fg: #fff3ea; --edge: #3f1210; text-shadow: 0 2px 0 #3f1210; }
+.k-btn--danger { --bg: var(--red-deep); --hi: var(--red-light); --lo: var(--red-dark); --fg: #fff3ea; --edge: #3f1210; text-shadow: 0 2px 0 #3f1210; }
 .k-btn--wood { --bg: var(--wood); --hi: var(--wood-light); --lo: var(--wood-dark); --fg: var(--paper); --edge: #1f120b; text-shadow: 0 2px 0 #1f120b; }
 .k-btn--primary:disabled, .k-btn--gold:disabled, .k-btn--danger:disabled, .k-btn--wood:disabled { --bg: #b3a584; --hi: #c5b794; --lo: #93845f; --fg: #5d4f38; --edge: #5b4a34; text-shadow: none; }
 .k-btn--small { min-height: 44px; padding: 5px 10px 8px; font-size: 15px; }
 .k-btn--block { display: flex; width: calc(100% - 2 * var(--px)); }
 .k-btn--square { width: 44px; padding-left: 0; padding-right: 0; flex: none; }
-.k-btn__sub { display: block; font-family: var(--font-body); font-size: 13px; font-weight: 500; opacity: 0.9; margin-top: 2px; }
+.k-btn__sub { display: block; font-family: var(--font-body); font-size: 14px; font-weight: 500; line-height: 1.1; margin-top: 2px; }
 
 /* ── Karten ── */
 .k-card {
@@ -47,7 +47,7 @@
 .k-section__aside { margin-left: auto; font-family: var(--font-body); font-size: 14px; font-weight: 500; color: var(--ink-2); }
 
 /* ── Reiter ── */
-.k-tabs { display: flex; gap: 0; margin: 0 var(--px); overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.k-tabs { position: relative; display: flex; gap: 0; margin: 0 var(--px); overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
 .k-tabs::-webkit-scrollbar { display: none; }
 .k-tab {
   position: relative; flex: 1 0 auto; display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 6px 12px; border: 0;
@@ -55,7 +55,10 @@
   box-shadow: inset 0 3px 0 var(--wood-light), inset -3px 0 0 var(--wood-dark);
 }
 .k-tab[aria-selected='true'] { background: var(--paper); color: var(--ink); box-shadow: inset 0 3px 0 #fff6df, inset -3px 0 0 var(--wood-dark); }
+.k-tab:active { background: var(--wood-light); }
+.k-tab[aria-selected='true']:active { background: #fff6df; }
 .k-dot { position: absolute; top: 4px; right: 5px; min-width: 18px; height: 18px; padding: 0 4px; background: var(--red); color: #fff; font: 600 13px/18px var(--font-title); text-align: center; box-shadow: 0 0 0 2px var(--wood-dark); }
+.k-dot[data-tone='good'] { background: var(--green-deep); }
 
 /* ── Fortschritt ── */
 .k-bar { --fill: var(--green); --fill-hi: var(--green-light); position: relative; height: 18px; background: #4b382a; margin: var(--px); overflow: hidden;
@@ -73,7 +76,7 @@
 .k-costs { display: flex; flex-wrap: wrap; gap: 4px 10px; }
 .k-cost { display: inline-flex; align-items: center; gap: 4px; font-size: 16px; font-weight: 700; font-variant-numeric: lining-nums tabular-nums; }
 .k-cost[data-short='true'] { color: var(--bad-ink); }
-.k-cost small { font-size: 13px; font-weight: 500; opacity: 0.85; }
+.k-cost small { font-size: 13px; font-weight: 500; }
 
 /* ── Plaketten ── */
 .k-pill { display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px; background: var(--paper-3); color: var(--ink); font-size: 14px; font-weight: 700; white-space: nowrap; }
@@ -113,7 +116,7 @@
 .k-sheet__grip { position: absolute; top: 4px; left: 50%; width: 44px; height: 4px; margin-left: -22px; background: var(--paper-line); }
 .k-sheet__title { flex: 1; min-width: 0; font-family: var(--font-title); font-size: 23px; font-weight: 600; line-height: 1.05; }
 .k-sheet__sub { display: block; font-family: var(--font-body); font-size: 15px; font-weight: 500; color: var(--ink-2); margin-top: 2px; }
-.k-sheet__body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding: 0 10px calc(16px + var(--safe-bottom)); }
+.k-sheet__body { flex: 1; min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding: 0 10px calc(16px + var(--safe-bottom)); }
 .k-sheet__foot { padding: 8px 10px calc(10px + var(--safe-bottom)); background: var(--paper-2); box-shadow: 0 -3px 0 var(--paper-line); }
 .k-sheet:has(.k-sheet__foot) .k-sheet__body { padding-bottom: 14px; }
 .k-dialog-wrap { position: absolute; inset: 0; z-index: 60; display: grid; place-items: center; padding: calc(var(--safe-top) + 14px) 16px calc(var(--safe-bottom) + 14px); background: #120d1cc4; animation: fade-in 0.15s; }
@@ -128,7 +131,7 @@
 .k-screen { position: absolute; inset: 0; display: flex; flex-direction: column; background: var(--paper); }
 .k-screen__head { display: flex; align-items: center; gap: 10px; padding: 10px 12px; background: var(--wood); color: var(--paper); box-shadow: inset 0 3px 0 var(--wood-light), 0 3px 0 var(--wood-dark); z-index: 1; }
 .k-screen__head h1 { flex: 1; font-size: 23px; text-shadow: 0 2px 0 #1f120b; }
-.k-screen__body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding: 8px 8px 24px; }
+.k-screen__body { flex: 1; min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding: 8px 8px 24px; }
 
 .k-empty { display: grid; justify-items: center; gap: 8px; padding: 26px 20px; text-align: center; color: var(--ink-2); font-size: 17px; }
 .k-grid { display: grid; gap: 2px; }

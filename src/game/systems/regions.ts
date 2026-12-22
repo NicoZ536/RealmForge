@@ -59,7 +59,7 @@ export function exploreBlocker(state: GameState, id: RegionId): string | null {
 export function exploreRegion(state: GameState, id: RegionId): ActionResult {
   const blocker = exploreBlocker(state, id);
   if (blocker) return fail(blocker);
-  spend(state, REGION_MAP[id].explore.cost);
+  spend(state, REGION_MAP[id].explore.cost, 'region');
   const region = state.regions[id];
   region.status = 'exploring';
   region.exploreLeft = REGION_MAP[id].explore.time;
@@ -99,7 +99,7 @@ export function claimBlocker(state: GameState, id: RegionId): string | null {
 export function claimRegion(state: GameState, id: RegionId): ActionResult {
   const blocker = claimBlocker(state, id);
   if (blocker) return fail(blocker);
-  spend(state, REGION_MAP[id].claim.cost);
+  spend(state, REGION_MAP[id].claim.cost, 'region');
   state.regions[id].status = 'claimed';
   touch(state);
   count(state, 'claimed');
@@ -127,7 +127,7 @@ export function roadBlocker(state: GameState, id: RegionId): string | null {
 export function upgradeRoad(state: GameState, id: RegionId): ActionResult {
   const blocker = roadBlocker(state, id);
   if (blocker) return fail(blocker);
-  spend(state, roadUpgradeCost(state, id));
+  spend(state, roadUpgradeCost(state, id), 'region');
   state.regions[id].road++;
   touch(state);
   count(state, 'roads');
@@ -146,7 +146,7 @@ export function outpostBlocker(state: GameState, id: RegionId): string | null {
 export function upgradeOutpost(state: GameState, id: RegionId): ActionResult {
   const blocker = outpostBlocker(state, id);
   if (blocker) return fail(blocker);
-  spend(state, outpostUpgradeCost(state, id));
+  spend(state, outpostUpgradeCost(state, id), 'region');
   state.regions[id].outpost++;
   touch(state);
   count(state, 'outposts');
@@ -178,7 +178,7 @@ export function completeChallenge(state: GameState, id: RegionId): ActionResult 
   const blocker = challengeBlocker(state, id);
   if (blocker) return fail(blocker);
   const { challenge } = REGION_MAP[id];
-  spend(state, challenge.cost);
+  spend(state, challenge.cost, 'region');
   state.regions[id].challengeDone = true;
   touch(state);
   count(state, 'challenges');

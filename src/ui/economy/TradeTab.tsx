@@ -195,7 +195,7 @@ function Contract({ state, rates, contract: c }: { state: GameState; rates: Rate
       <div className={css.reward}>
         <span>Lohn</span>
         <CostList cost={{ gold: c.rewardGold, ...c.reward }} size={24} />
-        <span className={css.xp}><Icon name="ui:star" size={20} title="Erfahrung" />{short(c.rewardXp)}</span>
+        <span className={css.xp}><Icon name="ui:level" size={24} />{short(c.rewardXp)} Erfahrung</span>
       </div>
       <p className={css.verdict}>Dein Markt würde für die Waren {short(market)} Gold zahlen.</p>
       <div className={css.dealButtons}>

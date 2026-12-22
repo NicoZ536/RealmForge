@@ -61,10 +61,13 @@ function columns(values: readonly number[], rows: number, low: number, high: num
   return values.map((v) => 1 + Math.round(((v - low) / span) * (rows - 2)));
 }
 
+/** Ab so vielen Messwerten ergibt ein Kursverlauf ein Bild. */
+export const SPARK_MIN = 5;
+
 /** Kleiner Kursverlauf aus ganzen Bildpunkten. */
 export function Sparkline({ values, count = 14, rows = 10 }: { values: readonly number[]; count?: number; rows?: number }) {
   const list = values.slice(-count);
-  if (list.length < 5) return <span style={{ width: count * COLUMN }} />;
+  if (list.length < SPARK_MIN) return <span style={{ width: count * COLUMN }} />;
   // Farbe nach dem gezeigten Verlauf; die Tendenz daneben blickt nach vorn und kann abweichen.
   const change = list.at(-1)! / list[0]! - 1;
   const tone = change > 0.01 ? 'up' : change < -0.01 ? 'down' : 'stable';

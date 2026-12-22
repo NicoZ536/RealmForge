@@ -37,10 +37,19 @@ Abhängigkeitsrichtung: `ui → store → game`, `ui → gfx → game/types+data
 
 `state.time` = simulierte Sekunden. `state.lastSeen` = realer Zeitstempel (ms), bis zu dem simuliert wurde. Beim Laden und beim Zurückkehren aus dem Hintergrund wird die Differenz (gedeckelt auf 8 h + Boni) in Häppchen nachsimuliert, ohne den Hauptthread zu blockieren.
 
+## Speicher
+
+* IndexedDB (`services/db.ts`, `services/storage.ts`): Kopfdaten, Inhalt und fällige Sicherung je Schreibvorgang in einer Transaktion. Die Schreiberkennung je Platz verhindert, dass ein verdrängter Tab überschreibt.
+* Beim Verlassen der Seite bricht der Browser offene Transaktionen häufig ab. Der Eil-Stand und geänderte Einstellungen werden deshalb zusätzlich synchron in localStorage notiert (`services/journal.ts`) und beim nächsten Start nachgetragen, falls sie nicht in der Datenbank ankamen.
+* Antwortet IndexedDB beim Start nicht, meldet die Sitzung `stuck`, statt leere Plätze zu zeigen. Nur im Arbeitsspeicher gespielt wird ohne IndexedDB (privater Modus) oder auf ausdrücklichen Wunsch.
+
 ## Grafik
 
 * `gfx/voxel.ts`: Voxelmodell und Materialien, `gfx/raster.ts`: 2:1-Isometrie, 1 Voxel = 1 Pixel, 16 Voxel je Kachel (Raute 32×16 px). Licht von links oben, Schatten nach rechts, automatische Konturen.
 * Modelle sind Funktionen (`gfx/models/*`); jede Ausbaustufe (`Tier` 0–3) sieht sichtbar reicher aus. Sprites werden zur Laufzeit einmal erzeugt und zwischengespeichert, es werden keine Bilddateien geladen.
+* `gfx/scene/KingdomScene.ts`: Das erste Bild entsteht über mehrere Takte verteilt (`onReady`, bis dahin deckt ein Schleier). Die Leuchtebene der Nacht wird nur neu gebaut, wenn Ausschnitt oder Gebäude sich ändern. Hinter Blättern und Dialogen zeichnet die Szene mit rund 8 Bildern je Sekunde (`setQuiet`).
+* Stimmungen (`gfx/scene/mood.ts`) werden in `ui/kingdom/mood.ts` aus Ereignissen, Wirkungen, Volksfest und Überfallwarnung abgeleitet. Weltwunder ohne Bauplatz stehen als Kulisse am Rand (`gfx/scene/monuments.ts`).
+* „Weniger Bewegung“ fragt jeder über `calm()` aus `ui/kit/motion.ts` ab: Einstellung oder Wunsch des Geräts.
 * `npm run art -- <datei.png> <typen>` erzeugt Kontaktbögen zur Sichtprüfung.
 
 ## Icon-Schlüssel

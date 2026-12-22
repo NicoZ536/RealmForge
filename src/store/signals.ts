@@ -9,7 +9,7 @@ import { WONDER_MAP } from '../game/data/wonders';
 import { derived } from '../game/engine/derived';
 import type { GameSignal, ResourceId } from '../game/types';
 import { game } from './game';
-import { pushDialog, toast } from './ui';
+import { extendToast, pushDialog, toast } from './ui';
 
 type Listener = (signal: GameSignal) => void;
 const listeners = new Set<Listener>();
@@ -30,6 +30,10 @@ export function presentSignal(signal: GameSignal): void {
     try { listener(signal); } catch (error) { console.error('[Signal]', error); }
   }
 }
+
+/** Letzte Fertigmeldung eines Baus; erfüllt derselbe Bau eine Aufgabe, steht beides in einer Meldung. */
+const lastBuilt = { toast: 0, at: -Infinity };
+const SAME_MOMENT = 3;
 
 function present(signal: GameSignal): void {
   const state = game.peek();
@@ -52,7 +56,8 @@ function present(signal: GameSignal): void {
         break;
       }
       audio.play(signal.type === 'buildDone' ? 'build_done' : 'upgrade');
-      toast(signal.type === 'buildDone' ? `${def.name} ist fertig` : `${def.name} erreicht Stufe ${building.level}`, { tone: 'good', icon: `building:${building.type}` });
+      lastBuilt.at = state.time;
+      lastBuilt.toast = toast(signal.type === 'buildDone' ? `${def.name} ist fertig` : `${def.name} erreicht Stufe ${building.level}`, { tone: 'good', icon: `building:${building.type}` });
       break;
     }
     case 'researchDone': {
@@ -60,9 +65,16 @@ function present(signal: GameSignal): void {
       toast(`Erforscht: ${def?.name ?? 'neue Erkenntnis'}`, { tone: 'good', goto: 'research', sound: 'research', ...(def ? { icon: `tech:${def.branch}` } : {}) });
       break;
     }
-    case 'questReady':
-      toast(`Aufgabe erfüllt: ${QUEST_MAP[signal.quest]?.name ?? ''}`, { tone: 'good', icon: 'ui:quest', goto: 'quests', sound: 'quest_ready' });
+    case 'questReady': {
+      const text = `Aufgabe erfüllt: ${QUEST_MAP[signal.quest]?.name ?? ''}`;
+      if (state && Math.abs(state.time - lastBuilt.at) <= SAME_MOMENT && extendToast(lastBuilt.toast, text, 'quests')) {
+        lastBuilt.at = -Infinity;
+        audio.play('quest_ready');
+        break;
+      }
+      toast(text, { tone: 'good', icon: 'ui:quest', goto: 'quests', sound: 'quest_ready' });
       break;
+    }
     case 'questDone':
       audio.play('quest');
       audio.haptic('success');

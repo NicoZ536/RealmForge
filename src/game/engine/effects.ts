@@ -54,7 +54,7 @@ export function resolveReward(state: GameState, reward: Reward): { resources: Co
 export function grantReward(state: GameState, reward: Reward): { resources: Cost; xp: number } {
   const resolved = resolveReward(state, reward);
   const stored: Cost = {};
-  for (const [res, amount] of Object.entries(resolved.resources) as [ResourceId, number][]) stored[res] = gain(state, res, amount);
+  for (const [res, amount] of Object.entries(resolved.resources) as [ResourceId, number][]) stored[res] = gain(state, res, amount, 'reward');
   if (resolved.xp > 0) grantXp(state, resolved.xp);
   if (reward.effects) addEffect(state, reward.effects.name, reward.effects.effects, reward.effects.duration);
   return { resources: stored, xp: resolved.xp };

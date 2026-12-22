@@ -9,7 +9,7 @@ import { gatherPower, isRushing, toolCost } from '../../game/systems/gathering';
 import { mainQuest } from '../../game/systems/quests';
 import type { GatherId } from '../../game/types';
 import { openSheet, useGame } from '../../store';
-import { short } from '../../utils/format';
+import { fine } from '../../utils/format';
 import { Button, Icon } from '../kit';
 import { questGather } from './logic';
 import { gatherAt, kick, stage } from './stage';
@@ -62,7 +62,7 @@ export function GatherDock() {
           const power = gatherPower(state, g.id);
           return (
             <button key={g.id} type="button" data-raw className={css.gather} data-full={full} data-hint={wanted === g.id} data-testid={`gather-${g.id}`}
-              aria-label={full ? `${g.name}: Lager voll` : `${g.name}: ${power} ${RESOURCE_MAP[g.resource].name} je Handgriff`}
+              aria-label={full ? `${g.name}: Lager voll` : `${g.name}: ${fine(power)} ${RESOURCE_MAP[g.resource].name} je Handgriff`}
               onPointerDown={(e) => {
                 if (e.button !== 0) return;
                 strike(g.id, e.currentTarget, deck.current);
@@ -70,7 +70,7 @@ export function GatherDock() {
               // Tastatur und Screenreader lösen nur click ohne Zeigerereignis aus.
               onClick={(e) => { if (e.detail === 0) strike(g.id, e.currentTarget, deck.current); }}>
               <Icon name={`gather:${g.id}`} size={36} />
-              <b>{full ? 'voll' : `+${short(power)}`}</b>
+              <b>{full ? 'voll' : `+${fine(power)}`}</b>
               <span>{NAMES[g.id] ?? RESOURCE_MAP[g.resource].name}</span>
             </button>
           );

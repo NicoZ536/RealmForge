@@ -23,6 +23,7 @@ async function takeOver(): Promise<void> {
 export function MainMenu() {
   const slots = useSession((s) => s.slots);
   const blocked = useSession((s) => s.blocked);
+  const stuck = useSession((s) => s.stuck);
   const loadError = useSession((s) => s.loadError);
   const [creating, setCreating] = useState(false);
   const covered = useUi((s) => s.sheets.length > 0) || creating;
@@ -60,8 +61,33 @@ export function MainMenu() {
           <p className={styles.center}>Realmforge läuft in einem anderen Tab. Damit kein Fortschritt verloren geht, ist dieses Fenster angehalten.</p>
         </Dialog>
       )}
+      {stuck && <StorageStuck />}
       <DialogHost />
     </div>
+  );
+}
+
+/** Der Gerätespeicher antwortet nicht (Safari bleibt dabei gelegentlich hängen): beruhigen statt leere Plätze zeigen. */
+function StorageStuck() {
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const retry = async (): Promise<void> => {
+    setBusy(true);
+    if (await session.retryStorage()) return;
+    setBusy(false);
+    setFailed(true);
+  };
+  return (
+    <Dialog title="Speicher antwortet nicht" footer={<>
+      {failed
+        ? <Button variant="primary" block className={styles.wide} onClick={() => location.reload()}>Neu laden</Button>
+        : <Button variant="primary" block className={styles.wide} disabled={busy} data-testid="retry-storage" onClick={() => void retry()}>{busy ? 'Einen Moment …' : 'Erneut versuchen'}</Button>}
+      <Button block className={styles.wide} disabled={busy} data-testid="play-unsaved" onClick={() => void session.playWithoutStorage()}>Ohne Speichern spielen</Button>
+    </>}>
+      <div className={styles.symbol}><Icon name="ui:warning" size={48} /></div>
+      <p className={styles.center}><b>Deine Reiche sind nicht gelöscht.</b> Der Speicher deines Geräts reagiert nur gerade nicht, deshalb lassen sie sich im Moment nicht laden.</p>
+      {failed && <p className={styles.center} role="status">Es klappt noch nicht. Lade neu, oder schließe Realmforge ganz und öffne es erneut.</p>}
+    </Dialog>
   );
 }
 
@@ -82,7 +108,7 @@ function Notices() {
     return (
       <div className={styles.notice} role="status">
         <Icon name="ui:warning" size={24} />
-        <p><b>Dieser Browser speichert nichts dauerhaft.</b> Im privaten Modus geht dein Reich beim Schließen verloren. Exportiere es unter „Spielstände“.</p>
+        <p><b>Hier wird nichts dauerhaft gespeichert.</b> Dein Reich geht beim Schließen verloren, zum Beispiel im privaten Modus. Exportiere es unter „Spielstände“.</p>
       </div>
     );
   }

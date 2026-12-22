@@ -210,14 +210,18 @@ function place(p: Pix, r: Raster, w: number, d: number, x: number, y: number, { 
   p.stamp(r, X, Y, { tint, amount });
   if (lit > 0 && r.glow) p.stamp({ width: r.width, height: r.height, rgba: r.glow }, X, Y, { alpha: lit });
 }
-/** Gebäude aus dem Spiel; (x,y) = vordere Ecke der Grundfläche. `lit` lässt Fenster leuchten. */
-export function building(p: Pix, type: BuildingTypeId, tier: Tier, x: number, y: number, options: Placing & { rot?: number } = {}): void {
-  const { rot = 0 } = options;
+/** Bild eines Gebäudes samt Grundfläche in Voxeln, aus dem Zwischenspeicher der laufenden Szene. */
+export function buildingRaster(type: BuildingTypeId, tier: Tier, rot = 0): { r: Raster; w: number; d: number } {
   const model = () => { const m = modelFor(type).build({ tier, frame: 0 }); return rot ? m.rotated(rot) : m; };
   const key = `${type}/${tier}/${rot}`;
   let size = sizes.get(key);
   const r = sprite(key, () => { const m = model(); size = [m.w, m.d]; sizes.set(key, size); return rasterize(m); });
-  place(p, r, size![0], size![1], x, y, options);
+  return { r, w: size![0], d: size![1] };
+}
+/** Gebäude aus dem Spiel; (x,y) = vordere Ecke der Grundfläche. `lit` lässt Fenster leuchten. */
+export function building(p: Pix, type: BuildingTypeId, tier: Tier, x: number, y: number, options: Placing & { rot?: number } = {}): void {
+  const { r, w, d } = buildingRaster(type, tier, options.rot);
+  place(p, r, w, d, x, y, options);
 }
 const sizes = new Map<string, readonly [number, number]>();
 export function nature(p: Pix, name: string, variant: number, x: number, y: number, options: Placing = {}): void {

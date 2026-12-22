@@ -47,6 +47,7 @@ export const RECIPES: readonly RecipeDef[] = [
   c('honey_cakes', 'Festkuchen backen', 'bakery', 20, { flour: 6, meat: 2, water: 3 }, { bread: 9 }, 4, tech('confectionery')),
   c('cloth', 'Stoff weben', 'weaver', 16, { fiber: 6 }, { cloth: 2.5 }, 2),
   c('fine_cloth', 'Feines Tuch weben', 'weaver', 24, { fiber: 8, rare_herbs: 0.3 }, { cloth: 6 }, 4, tech('dyeing')),
+  c('brocade', 'Goldbrokat weben', 'weaver', 40, { cloth: 10, gold_bars: 0.4 }, { brocade: 1.2 }, 6),
   c('leather', 'Leder gerben', 'tannery', 18, { hides: 4, water: 4 }, { leather: 2.5 }, 2),
   c('glass', 'Glas blasen', 'glassworks', 18, { sand: 6, coal: 3 }, { glass: 3 }, 3),
   c('ale', 'Bier brauen', 'tavern', 18, { grain: 5, water: 4 }, { ale: 3 }, 2),
@@ -55,6 +56,8 @@ export const RECIPES: readonly RecipeDef[] = [
   c('transmute_gold', 'Gold transmutieren', 'alchemylab', 60, { copper: 8, essence: 0.2, coal: 6 }, { gold_bars: 4 }, 5),
   c('distill_essence', 'Essenz destillieren', 'alchemylab', 80, { crystals: 1, rare_herbs: 3, glass: 2 }, { essence: 0.8 }, 5, tech('alchemy')),
   c('grow_crystals', 'Kristalle züchten', 'magetower', 80, { gems: 1, essence: 0.2, water: 20 }, { crystals: 1.6 }, 5, tech('arcane_theory')),
+  c('regalia', 'Reichsinsignien fertigen', 'courtworks', 120, { jewelry: 1, gems: 1, brocade: 1, essence: 0.2 }, { regalia: 0.6 }, 6),
+  c('court_jewelry', 'Hofgeschmeide fassen', 'courtworks', 80, { silver: 3, gold_bars: 1.5, gems: 1.5 }, { jewelry: 2.4 }, 6),
   // ── Regionen ──
   c('r_logging', 'Urholz fällen', 'r_deepwood_lodge', 10, {}, { wood: 14, hides: 1 }, 2),
   c('r_herbs', 'Waldkräuter sammeln', 'r_herb_glade', 24, {}, { rare_herbs: 2 }, 2),

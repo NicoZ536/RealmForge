@@ -1,8 +1,14 @@
 .hero { position: relative; flex: none; max-height: 27dvh; overflow: hidden; background: var(--night-3); box-shadow: 0 4px 0 var(--wood-dark); }
 .hero > :first-child { max-height: 27dvh; }
+/* Drei Entscheidungen brauchen den Platz dringender als das Bild. */
+.hero[data-low='true'], .hero[data-low='true'] > :first-child { max-height: 17dvh; }
 .count { position: absolute; top: 0; right: 0; padding: 3px 9px 5px; background: var(--purple); color: #fff6e4; font: 500 15px/1.2 var(--font-title); }
 .text { font-size: 17px; line-height: 1.3; text-wrap: pretty; }
 .choices { display: grid; gap: 5px; margin-top: 12px; }
+
+.more { position: sticky; bottom: -11px; z-index: 1; display: flex; align-items: center; justify-content: center; gap: 6px; width: calc(100% + 28px); height: 48px; margin: -48px -14px 0; padding: 4px 0 6px; border: 0; background: var(--paper); box-shadow: 0 -3px 0 var(--paper-line); color: var(--ink-2); font: 500 17px/1 var(--font-title); cursor: pointer; transition: opacity 0.12s; }
+.more[data-below='false'] { opacity: 0; pointer-events: none; }
+.end { display: block; height: 1px; }
 
 .choice { --frame: var(--paper-line); display: grid; gap: 7px; width: calc(100% - 6px); margin: 3px; padding: 9px 11px 12px; border: 0; background: #f8edd2; text-align: left; font-size: 16px; cursor: pointer;
   box-shadow: inset 0 -3px 0 #e8d6ae, 0 -3px 0 var(--frame), 0 3px 0 var(--frame), -3px 0 0 var(--frame), 3px 0 0 var(--frame); }

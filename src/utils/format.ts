@@ -12,10 +12,18 @@ let compactFrom = 10_000;
 export const setNumberFormat = (format: 'short' | 'full'): void => { compactFrom = format === 'full' ? 100_000 : 10_000; };
 
 /** Kompakte Zahl für enge Stellen: 1.234 · 12,3K · 4,56M. Rundet ab, damit nie mehr angezeigt wird als vorhanden. */
-export function short(value: number): string {
+export const short = (value: number): string => abbreviate(value, compactFrom);
+
+/** Wie `short`, zeigt kleine Mengen aber mit einer Nachkommastelle: 1,2 · 48,5 · 120. Für Werte, die in Bruchteilen wachsen. */
+export const fine = (value: number): string => (value < 100 ? de(Math.floor(value * 10 + 1e-6) / 10, 1) : short(value));
+
+/** Wie `short`, kürzt aber immer ab fünf Ziffern: für die Kopfleiste, deren sechs Zellen auch bei „Zahlen ausschreiben“ nicht breiter werden. */
+export const tight = (value: number): string => abbreviate(value, 10_000);
+
+function abbreviate(value: number, from: number): string {
   const sign = value < 0 ? '−' : '';
   const v = Math.abs(value);
-  if (v < compactFrom) return sign + de(Math.floor(v + 1e-6), 0);
+  if (v < from) return sign + de(Math.floor(v + 1e-6), 0);
   for (const [size, unit] of COMPACT) {
     if (v >= size) {
       const scaled = v / size;

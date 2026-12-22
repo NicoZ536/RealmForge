@@ -6,6 +6,7 @@ import { addLog } from '../engine/effects';
 import { requirementText, unmetRequirements } from '../engine/metrics';
 import { canAfford, count, gainAll, missingText, scaleCost, spend } from '../engine/resources';
 import { emit } from '../engine/signals';
+import { refreshRecipes } from './buildings';
 import { grantXp } from './progression';
 
 const fail = (error: string): { ok: false; error: string } => ({ ok: false, error });
@@ -38,7 +39,7 @@ export function startResearch(state: GameState, id: string): ActionResult {
   const blocker = researchBlocker(state, id);
   if (blocker) return fail(blocker);
   const paid = techCost(state, id);
-  spend(state, paid);
+  spend(state, paid, 'research');
   state.research.queue.push({ tech: id, progress: 0, paid });
   return { ok: true, value: undefined };
 }
@@ -50,7 +51,7 @@ export function cancelResearch(state: GameState, id: string): ActionResult {
   const dependents = state.research.queue.filter((q) => TECH_MAP[q.tech]?.prereqs.includes(id));
   for (const q of dependents) cancelResearch(state, q.tech);
   state.research.queue = state.research.queue.filter((q) => q.tech !== id);
-  gainAll(state, entry.paid ?? techCost(state, id));
+  gainAll(state, entry.paid ?? techCost(state, id), 'research');
   return { ok: true, value: undefined };
 }
 
@@ -73,6 +74,7 @@ export function tickResearch(state: GameState, dt: number): void {
     state.research.queue.shift();
     state.research.done.push(def.id);
     touch(state);
+    refreshRecipes(state);
     count(state, 'researched');
     grantXp(state, Math.round(10 + (def.time / 60) * RESEARCH.xpPerMinute));
     addLog(state, `tech:${def.branch}`, `Forschung abgeschlossen: ${def.name}`, 'good');

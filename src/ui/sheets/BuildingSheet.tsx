@@ -1,31 +1,24 @@
 import { BUILDING_CATEGORY_NAMES, BUILDING_MAP } from '../../game/data/buildings';
 import { REGION_MAP } from '../../game/data/regions';
-import { findBuilding, maxLevelOf, setPaused, upgradeBuilding, buildDuration, buildingCost, demolish, demolishRefund } from '../../game/systems/buildings';
+import { findBuilding, maxLevelOf, setPaused, upgradeBlocker, upgradeBuilding, buildDuration, buildingCost, demolish, demolishRefund } from '../../game/systems/buildings';
 import { entries } from '../../game/engine/resources';
 import { workerSlots } from '../../game/engine/staffing';
 import { RESOURCE_MAP } from '../../game/data/resources';
-import type { Building, Cost, GameState, WonderId } from '../../game/types';
+import { siteWonder } from '../../game/systems/wonders';
+import type { Building, Cost, GameState } from '../../game/types';
 import { act, beginMove, confirm, goto, openScreen, openSheet, useGame } from '../../store';
 import { duration, short } from '../../utils/format';
 import { ActionButton, Button, CostList, Empty, Icon, Section, Sheet } from '../kit';
 import { BuildingSprite, meadowUrl } from '../kingdom/BuildingSprite';
 import { ConstructionPanel } from '../kingdom/ConstructionPanel';
 import { ProductionPanel } from '../kingdom/ProductionPanel';
+import { RunningEffects } from '../kingdom/RunningEffects';
 import { StaffPanel } from '../kingdom/StaffPanel';
-import { areasOf, diagnose, effectRows, upgradeReason, type Area } from '../kingdom/logic';
+import { areasOf, diagnose, effectRows, type Area } from '../kingdom/logic';
+import { runningOnBuilding } from '../kingdom/running';
 import css from '../kingdom/building.module.css';
 import type { SheetProps } from '../shell/SheetHost';
 
-/** Etappe des Weltwunders, die auf dem Bauplatz zu sehen ist. */
-function wonderOf(state: GameState): { id: WonderId; stage: number } | null {
-  let best: { id: WonderId; stage: number } | null = null, top = 0;
-  for (const id of Object.keys(state.wonders) as WonderId[]) {
-    const { stage, buildLeft } = state.wonders[id];
-    const score = (buildLeft > 0 ? 100 : 0) + (stage > 0 && stage < 5 ? 50 : 0) + stage;
-    if (score > top) { top = score; best = { id, stage }; }
-  }
-  return best;
-}
 
 const listing = (cost: Cost): string => entries(cost).filter(([, n]) => n >= 1).map(([res, n]) => `${short(n)} ${RESOURCE_MAP[res].name}`).join(', ');
 
@@ -67,6 +60,7 @@ export function BuildingSheet({ uid, onClose }: SheetProps<'building'>) {
   const next = upgradable && b.level < cap && !upgrading;
   const rows = built ? effectRows(state, b, next) : [];
   const areas = areasOf(b);
+  const wonder = b.type === 'wonder' ? siteWonder(state) : null;
   const removable = b.type !== 'townhall' && b.type !== 'wonder' && built;
 
   const footer = upgradable && !upgrading ? (
@@ -78,7 +72,7 @@ export function BuildingSheet({ uid, onClose }: SheetProps<'building'>) {
               <CostList cost={buildingCost(state, b.type, b.level + 1)} have={state.resources} />
               <span className="k-cost"><Icon name="ui:time" size={22} />{duration(buildDuration(state, b.type, b.level + 1))}</span>
             </div>
-            <ActionButton blocker={upgradeReason(state, b)} variant="primary" icon="ui:upgrade" data-testid="upgrade" onClick={() => act((s) => upgradeBuilding(s, uid), { sound: 'build_start' })}>
+            <ActionButton blocker={upgradeBlocker(state, b)} variant="primary" icon="ui:upgrade" data-testid="upgrade" onClick={() => act((s) => upgradeBuilding(s, uid), { sound: 'build_start' })}>
               Ausbauen auf Stufe {b.level + 1}
             </ActionButton>
           </>
@@ -90,7 +84,7 @@ export function BuildingSheet({ uid, onClose }: SheetProps<'building'>) {
       sub={`${built ? (def.maxLevel > 1 ? `Stufe ${b.level} von ${def.maxLevel}` : BUILDING_CATEGORY_NAMES[def.category]) : 'Baustelle'}${b.region ? `, ${REGION_MAP[b.region].name}` : ''}`}
       {...(footer ? { footer } : {})}>
       <div className={css.hero} style={{ backgroundImage: `url(${meadowUrl()})` }}>
-        <BuildingSprite type={b.type} level={Math.max(1, b.level)} uid={b.uid} width={260} height={164} shadow wonder={b.type === 'wonder' ? wonderOf(state) : null}
+        <BuildingSprite type={b.type} level={Math.max(1, b.level)} uid={b.uid} width={260} height={164} shadow wonder={wonder && { id: wonder, stage: state.wonders[wonder].stage }}
           {...(built ? {} : { progress: b.buildTotal > 0 ? 1 - b.buildLeft / b.buildTotal : 0 })} />
         <span className={css.state} data-tone={now.tone} role="status"><Icon name={now.icon} size={20} />{now.label}</span>
       </div>
@@ -104,6 +98,7 @@ export function BuildingSheet({ uid, onClose }: SheetProps<'building'>) {
         </div>
       )}
 
+      <RunningEffects state={state} effects={runningOnBuilding(state, b)} />
       {b.buildLeft > 0 && <ConstructionPanel b={b} onClose={onClose} />}
       {built && areas.length > 0 && (
         <div className={css.areas}>{areas.map((a) => <Button key={a.target} variant="wood" icon={a.icon} onClick={() => visit(a, b)}>{a.label}</Button>)}</div>

@@ -87,7 +87,7 @@ export function happinessBreakdown(state: GameState): HappinessPart[] {
   const trainingAvg = PROFESSION_IDS.reduce((s, id) => s + state.population.training[id], 0) / PROFESSION_IDS.length;
   const idle = jobless(state) / pop;
   const work = trainingAvg * 1.2 - state.economy.unpaid * 12 - (idle > HAPPINESS.idleShare && pop > 15 ? 3 : 0);
-  add('work', 'Arbeit', work, state.economy.unpaid > 0.05 ? 'Löhne werden nicht vollständig gezahlt' : idle > HAPPINESS.idleShare && pop > 15 ? 'Viele freie Bürger trotz offener Stellen' : 'Ausbildung verbessert die Arbeit');
+  add('work', 'Arbeit', work, state.economy.unpaid > 0.05 ? 'Löhne werden nicht vollständig gezahlt' : idle > HAPPINESS.idleShare && pop > 15 ? 'Viele freie Bewohner trotz offener Stellen' : 'Ausbildung verbessert die Arbeit');
 
   const beauty = beautyBonus(state);
   if (beauty > 0) parts.push({ id: 'beauty', label: 'Schönheit', value: beauty, hint: 'Dekorationen im Königreich' });
@@ -96,7 +96,7 @@ export function happinessBreakdown(state: GameState): HappinessPart[] {
   return parts;
 }
 
-/** Freie Bürger, für die es offene Stellen gibt. Darüber hinaus leben sie von eigenem Handwerk und zahlen nur Steuern. */
+/** Freie Bewohner, für die es offene Stellen gibt. Darüber hinaus leben sie von eigenem Handwerk und zahlen nur Steuern. */
 export const jobless = (state: GameState): number => Math.min(freeCitizens(state), Math.max(0, derived(state).slots - derived(state).assigned));
 
 export const happinessTarget = (state: GameState): number =>
@@ -226,7 +226,7 @@ export function trainProfession(state: GameState, id: ProfessionId): ActionResul
   if (state.population.training[id] >= PRODUCTION.maxTraining) return fail('Meisterstufe erreicht');
   const cost = trainingCost(state, id);
   if (!canAfford(state, cost)) return fail(missingText(state, cost));
-  spend(state, cost);
+  spend(state, cost, 'people');
   state.population.training[id]++;
   count(state, 'trained');
   touch(state);
@@ -247,7 +247,7 @@ export function holdFestival(state: GameState): ActionResult {
   if (state.festivalReadyAt > state.time) return fail('Das Volk erholt sich noch vom letzten Fest');
   const cost = festivalCost(state);
   if (!canAfford(state, cost)) return fail(missingText(state, cost));
-  spend(state, cost);
+  spend(state, cost, 'people');
   state.festivalReadyAt = state.time + FESTIVAL.cooldown;
   addEffect(state, 'Volksfest', [{ mod: 'happiness.flat', add: FESTIVAL.happiness }], FESTIVAL.duration);
   count(state, 'festivals');

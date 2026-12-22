@@ -15,7 +15,7 @@ const MAX_FIGURES = 14;
 /** Zeigt so lange, was eine angetippte Figur sagt. */
 const TALK_MS = 4200;
 
-const NAMES: Partial<Record<FigureKind, string>> = { citizen: 'Bürger ohne Arbeit', citizen2: 'Bürgerin ohne Arbeit', citizen3: 'Bürgerin ohne Arbeit', child: 'Kind', troop: 'Krieger' };
+const NAMES: Partial<Record<FigureKind, string>> = { citizen: 'Bewohner ohne Arbeit', citizen2: 'Bewohnerin ohne Arbeit', citizen3: 'Bewohnerin ohne Arbeit', child: 'Kind', troop: 'Krieger' };
 const nameOf = (kind: FigureKind): string => NAMES[kind] ?? PROFESSION_MAP[kind as ProfessionId].name;
 
 let drawn: { key: string; url: string } | null = null;

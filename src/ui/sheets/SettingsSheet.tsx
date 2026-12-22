@@ -1,8 +1,9 @@
 import { useState, type ReactNode } from 'react';
 import { version } from '../../../package.json';
 import { audio, confirm, openSheet, session, toast, updateApp, updateSettings, usePwa, useSession, useSettings } from '../../store';
-import { Button, Icon, IconButton, Section, Sheet, Slider, Toggle } from '../kit';
+import { Button, Icon, IconButton, Section, Sheet, Slider, systemCalm, Toggle } from '../kit';
 import { HELP } from '../menu/help';
+import { saveAndTell } from '../menu/save';
 import { ago } from '../menu/text';
 import styles from '../menu/settings.module.css';
 import type { SheetProps } from '../shell/SheetHost';
@@ -48,11 +49,9 @@ function GameSection() {
   const savedAt = useSession((s) => s.lastSavedAt);
   const status = useSession((s) => s.saveStatus);
   const error = useSession((s) => s.saveError);
+  const persistent = useSession((s) => s.persistent);
   if (!playing) return <Button block icon="ui:save" onClick={() => openSheet('saves', {})}>Spielstände</Button>;
-  const save = async (): Promise<void> => {
-    if (await session.saveNow()) toast('Dein Reich ist gesichert', { tone: 'good', icon: 'ui:save', sound: 'place' });
-    else toast(session.getState().saveError ?? 'Das Sichern ist nicht gelungen', { tone: 'bad', icon: 'ui:warning', sound: 'error' });
-  };
+
   const leave = async (): Promise<void> => {
     // Verlassen verwirft den laufenden Stand: ohne geglückte Sicherung nur auf ausdrücklichen Wunsch.
     if (!(await session.saveNow()) && !(await confirm({
@@ -64,11 +63,12 @@ function GameSection() {
   return (
     <>
       <p className={styles.saved} data-error={error !== null} role="status">
-        <Icon name={error ? 'ui:warning' : 'ui:check'} size={20} />
+        <Icon name={error || !persistent ? 'ui:warning' : 'ui:check'} size={20} />
         {error ?? (status === 'saving' ? 'Wird gesichert …' : savedAt ? `Gesichert ${ago(savedAt)}` : 'Sichert sich von selbst')}
       </p>
+      {!persistent && <p className={styles.fleeting}><Icon name="ui:warning" size={24} /><span>Dieser Browser behält nichts: Der Spielstand hält nur, bis du die Seite schließt. Unter „Spielstände“ kannst du ihn exportieren.</span></p>}
       <div className={styles.grid}>
-        <Button variant="primary" icon="ui:save" disabled={status === 'saving'} data-testid="settings-save" onClick={() => void save()}>Speichern</Button>
+        <Button variant="primary" icon="ui:save" disabled={status === 'saving'} data-testid="settings-save" onClick={() => void saveAndTell()}>Speichern</Button>
         <Button icon="ui:scroll" onClick={() => openSheet('saves', {})}>Spielstände</Button>
       </div>
       <Button block icon="ui:home" data-testid="exit-to-menu" onClick={() => void leave()}>Zum Hauptmenü</Button>
@@ -118,7 +118,7 @@ function ViewSection() {
       <Section title="Darstellung" icon="ui:search" />
       <Switch label="Tag und Nacht" hint="Über deinem Reich wechseln die Tageszeiten." checked={dayNight} onChange={(v) => updateSettings({ dayNight: v })} testId="day-night" />
       <Switch label="Bauraster immer zeigen" hint="Beim Bauen ist es ohnehin zu sehen." checked={showGrid} onChange={(v) => updateSettings({ showGrid: v })} testId="show-grid" />
-      <Switch label="Weniger Bewegung" hint="Beruhigt Animationen und Übergänge." checked={reducedMotion} onChange={(v) => updateSettings({ reducedMotion: v })} testId="reduced-motion" />
+      <Switch label="Weniger Bewegung" hint={systemCalm() ? 'Dein Gerät wünscht es bereits so, daher gilt es immer.' : 'Beruhigt Animationen und Übergänge.'} checked={reducedMotion} onChange={(v) => updateSettings({ reducedMotion: v })} testId="reduced-motion" />
       <Switch label="Zahlen ausschreiben" hint={numberFormat === 'full' ? 'Zum Beispiel 48.250' : 'Zum Beispiel 48.250 statt 48,2K'} checked={numberFormat === 'full'}
         onChange={(v) => updateSettings({ numberFormat: v ? 'full' : 'short' })} testId="number-format" />
     </>

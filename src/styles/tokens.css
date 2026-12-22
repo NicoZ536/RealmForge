@@ -22,6 +22,9 @@
   --green: #5b9a45;
   --green-light: #8fcb63;
   --green-dark: #2f5f2b;
+  /* Fläche hinter heller Schrift: Kontrast über 5:1 */
+  --green-deep: #3f7a30;
+  --red-deep: #bb4035;
   --red: #c4483b;
   --red-light: #ee8067;
   --red-dark: #74241f;

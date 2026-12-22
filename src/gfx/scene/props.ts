@@ -46,6 +46,8 @@ export interface PropWorld {
   distance: Float32Array;
   /** Belegte Spielkacheln (y*size+x). */
   occupied: ReadonlySet<number>;
+  /** Freizuhaltende Kacheln in Rasterzählung (gridIndex), auch außerhalb der Spielkarte. */
+  reserved: ReadonlySet<number>;
   variants(key: string): number;
 }
 
@@ -183,6 +185,7 @@ function scatterAll(w: PropWorld, inside: boolean, taken: ReadonlySet<number>, o
   const from = inside ? 0 : GRID_MIN, to = inside ? MAP.size : GRID_MIN + GRID_SIZE;
   for (let ty = from; ty < to; ty++) {
     for (let tx = from; tx < to; tx++) {
+      if (w.reserved.has(gridIndex(tx, ty))) continue;
       if (inside) {
         if (w.occupied.has(ty * MAP.size + tx) || taken.has(gridIndex(tx, ty))) continue;
         // Rund um das Rathaus bleibt die Wiese offen; dort stehen nur die Startobjekte und Blumen.

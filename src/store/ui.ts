@@ -12,7 +12,7 @@ export type ScreenId = 'kingdom' | 'economy' | 'population' | 'research' | 'map'
  *   declare module '../store/ui' { interface SheetMap { meinBlatt: { id: string } } }
  */
 export interface SheetMap {
-  build: { category?: string };
+  build: { category?: string; /** Gesuchter Bau: wird hervorgehoben und ins Bild gerollt. */ type?: BuildingTypeId };
   building: { uid: number };
   gather: { id?: GatherId };
   resource: { res: ResourceId };
@@ -22,8 +22,10 @@ export interface SheetMap {
   wonders: { wonder?: WonderId };
   age: object;
   quests: { tab?: 'active' | 'daily' | 'weekly' | 'achievements' };
-  prestige: object;
+  /** Ohne `tab` öffnet sich, was gerade ansteht: freie Vermächtnispunkte oder die Gründung. */
+  prestige: { tab?: 'found' | 'perks' | 'chronicle' };
   happiness: object;
+  effects: object;
   log: object;
   settings: object;
   saves: { slot?: SlotId };
@@ -38,9 +40,13 @@ export interface Toast {
   tone: Tone;
   icon: string | null;
   /** Antippen führt hierhin. */
-  goto: GotoTarget | null;
+  goto: JumpTarget | null;
   /** Wie oft dieselbe Meldung zusammengefasst wurde. */
   count: number;
+  /** Antwort auf einen Tipp (Fehler): erscheint auch über einem Dialog, alles andere wartet dahinter. */
+  urgent: boolean;
+  /** Anzeigedauer in ms. */
+  duration: number;
 }
 
 export interface ConfirmOptions { title: string; text: string; confirm?: string; cancel?: string; /** Roter Knopf für Unumkehrbares. */ danger?: boolean; icon?: string }
@@ -102,9 +108,11 @@ export const setTab = (screen: ScreenId, tab: string): void => {
   ui.set((s) => ({ tabs: { ...s.tabs, [screen]: tab } }));
 };
 
-type Route = { screen: ScreenId; tab?: string; sheet?: 'build' | 'gather' | 'age' | 'prestige' | 'wonders' | 'quests' };
+/** Ziele der Spieldaten und solche, die nur Meldungen der App kennen. */
+export type JumpTarget = GotoTarget | 'settings';
+type Route = { screen: ScreenId; tab?: string; sheet?: 'build' | 'gather' | 'age' | 'prestige' | 'wonders' | 'quests' | 'settings' };
 /** Reiternamen, die die Bildschirme verwenden müssen, damit Hinführungen ankommen. */
-export const ROUTES: Readonly<Record<GotoTarget, Route>> = {
+export const ROUTES: Readonly<Record<JumpTarget, Route>> = {
   kingdom: { screen: 'kingdom' },
   build: { screen: 'kingdom', sheet: 'build' },
   gather: { screen: 'kingdom', sheet: 'gather' },
@@ -123,12 +131,13 @@ export const ROUTES: Readonly<Record<GotoTarget, Route>> = {
   regions: { screen: 'map', tab: 'regions' },
   diplomacy: { screen: 'map', tab: 'diplomacy' },
   military: { screen: 'map', tab: 'military' },
+  settings: { screen: 'kingdom', sheet: 'settings' },
 };
 
-export function goto(target: GotoTarget): void {
+export function goto(target: JumpTarget): void {
   const route = ROUTES[target];
   // Aufgaben, Feste und Ähnliches öffnen sich über dem aktuellen Bildschirm.
-  const overlay = target === 'quests' || target === 'prestige' || target === 'age' || target === 'wonders';
+  const overlay = target === 'quests' || target === 'prestige' || target === 'age' || target === 'wonders' || target === 'settings';
   if (!overlay) openScreen(route.screen, route.tab);
   if (route.sheet) openSheet(route.sheet, {});
 }
@@ -193,11 +202,11 @@ export function confirm(options: ConfirmOptions): Promise<boolean> {
 }
 
 /** Der jetzt anzuzeigende Dialog. Während der Bauplatzwahl warten alle außer Rückfragen. */
-export const useDialog = (): DialogEntry | null =>
-  useUi((s) => {
-    const first = s.dialogs[0] ?? null;
-    return first && s.placement && first.kind !== 'confirm' ? null : first;
-  });
+const visibleDialog = (s: UiState): DialogEntry | null => {
+  const first = s.dialogs[0] ?? null;
+  return first && s.placement && first.kind !== 'confirm' ? null : first;
+};
+export const useDialog = (): DialogEntry | null => useUi(visibleDialog);
 
 // ───────────────────────────── Meldungen ─────────────────────────────
 
@@ -205,25 +214,55 @@ const TOAST_LIMIT = 3;
 const TOAST_MS = 3600;
 const timers = new Map<number, ReturnType<typeof setTimeout>>();
 
-export interface ToastOptions { tone?: Tone; icon?: string; goto?: GotoTarget; /** Anzeigedauer in ms. */ duration?: number; sound?: SfxName }
+export interface ToastOptions { tone?: Tone; icon?: string; goto?: JumpTarget; /** Anzeigedauer in ms. */ duration?: number; sound?: SfxName; /** Siehe Toast.urgent. */ urgent?: boolean }
 
-export function toast(text: string, options: ToastOptions = {}): void {
+/** Startet die Uhr einer Meldung neu. Hinter einem Dialog steht sie, sonst liefe die Meldung ungesehen ab. */
+function arm(entry: Toast): void {
+  clearTimeout(timers.get(entry.id));
+  timers.delete(entry.id);
+  if (entry.urgent || visibleDialog(ui.get()) === null) timers.set(entry.id, setTimeout(() => dismissToast(entry.id), entry.duration));
+}
+
+let held = false;
+ui.subscribe(() => {
+  const hold = visibleDialog(ui.get()) !== null;
+  if (hold === held) return;
+  held = hold;
+  for (const entry of ui.get().toasts) if (!entry.urgent) arm(entry);
+});
+
+/** Zeigt eine kurze Meldung und liefert ihre id; gleiche Texte zählen hoch. */
+export function toast(text: string, options: ToastOptions = {}): number {
   if (options.sound) audio.play(options.sound);
   const { toasts } = ui.get();
   const same = toasts.find((t) => t.text === text);
-  const id = same?.id ?? nextId++;
-  clearTimeout(timers.get(id));
-  timers.set(id, setTimeout(() => dismissToast(id), options.duration ?? TOAST_MS + text.length * 20));
+  const duration = options.duration ?? TOAST_MS + text.length * 20;
   if (same) {
-    ui.set({ toasts: toasts.map((t) => (t === same ? { ...t, count: t.count + 1 } : t)) });
-    return;
+    const again = { ...same, count: same.count + 1, urgent: same.urgent || options.urgent === true, duration };
+    ui.set({ toasts: toasts.map((t) => (t === same ? again : t)) });
+    arm(again);
+    return same.id;
   }
-  const next = [...toasts, { id, text, tone: options.tone ?? 'neutral', icon: options.icon ?? null, goto: options.goto ?? null, count: 1 }];
+  const entry: Toast = { id: nextId++, text, tone: options.tone ?? 'neutral', icon: options.icon ?? null, goto: options.goto ?? null, count: 1, urgent: options.urgent === true, duration };
+  const next = [...toasts, entry];
   for (const old of next.slice(0, -TOAST_LIMIT)) {
     clearTimeout(timers.get(old.id));
     timers.delete(old.id);
   }
   ui.set({ toasts: next.slice(-TOAST_LIMIT) });
+  arm(entry);
+  return entry.id;
+}
+
+/** Hängt einer noch sichtbaren Meldung einen Satz an, statt eine zweite daneben zu legen. Falsch, wenn sie schon fort ist. */
+export function extendToast(id: number, text: string, goto: JumpTarget): boolean {
+  const { toasts } = ui.get();
+  const old = toasts.find((t) => t.id === id);
+  if (!old) return false;
+  const longer: Toast = { ...old, text: `${old.text}. ${text}`, goto, duration: old.duration + text.length * 20 };
+  ui.set({ toasts: toasts.map((t) => (t === old ? longer : t)) });
+  arm(longer);
+  return true;
 }
 
 export function dismissToast(id: number): void {

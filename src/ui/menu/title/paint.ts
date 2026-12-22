@@ -2,10 +2,11 @@
  * Titelbild: ein Königreich im Hochformat, aus den Bauten des Spiels zusammengesetzt. Reine Berechnung ohne DOM.
  * `paintTitle` ist ein Generator, damit der Aufbau auf mehrere Bilder verteilt werden kann.
  */
-import { building, cloud, glow, hill, moon, nature, peak, pineLine, releaseSprites, sky, sun } from '../../../gfx/illustrations/kit';
+import { building, buildingRaster, cloud, glow, hill, moon, nature, peak, pineLine, releaseSprites, sky, sun } from '../../../gfx/illustrations/kit';
 import { modelFor } from '../../../gfx/models/index';
 import { type PixelRaster, Pix, bayer, blend, crop, noise, scaleColor, wave } from '../../../gfx/pixel';
 import { rasterize } from '../../../gfx/raster';
+import type { BuildingTypeId } from '../../../game/types';
 
 /** Kunstpixel; am Bildschirm doppelt so groß. Verankert unten mittig, der sichtbare Ausschnitt ist schmaler. */
 export const TITLE_W = 264;
@@ -94,6 +95,7 @@ function* paintLand(part: DayPart): Generator<void, Pix> {
   // Burghügel mit Felsfuß
   p.part(0x8f8996, (m) => m.poly([70, 306], [76, 280], [96, 266], [178, 266], [200, 282], [208, 306]), { round: 7, dither: true });
   p.part(0x79b050, (m) => m.poly([72, 288], [94, 262], [180, 262], [204, 288], [186, 279], [164, 291], [138, 300], [110, 291], [90, 280]), { round: 2 });
+  yield;
   building(p, 'cathedral', 2, 226, 288);
   yield;
   building(p, 'castle', 3, 138, 302);
@@ -102,20 +104,12 @@ function* paintLand(part: DayPart): Generator<void, Pix> {
   const road = (x: number, y: number): number => (noise(x, y, 3) > 0.8 ? 0xa98a62 : bayer(x, y) > 0.62 ? 0xcfae7c : 0xdcbe90);
   p.fill(road, (m) => m.poly([112, 291], [122, 296], [140, 312], [146, 328], [140, 346], [124, 346], [128, 328], [122, 314], [104, 298]));
   p.fill(road, (m) => m.poly([20, 330], [70, 322], [128, 324], [200, 322], [250, 330], [250, 336], [200, 330], [128, 333], [70, 330], [20, 336]));
+  yield;
   nature(p, 'pine', 0, 20, 296); nature(p, 'pine', 2, 8, 304); nature(p, 'oak', 1, 252, 306); nature(p, 'pine', 1, 246, 296);
-  building(p, 'stonehouse', 1, 84, 309);
-  building(p, 'townhouse', 2, 196, 312);
   yield;
-  building(p, 'woodhouse', 3, 38, 316);
-  building(p, 'burgherhouse', 2, 66, 328);
-  building(p, 'tavern', 2, 232, 324);
+  yield* town(p, [['stonehouse', 1, 84, 309], ['townhouse', 2, 196, 312], ['woodhouse', 3, 38, 316], ['burgherhouse', 2, 66, 328], ['tavern', 2, 232, 324]]);
   nature(p, 'birch', 0, 14, 326);
-  yield;
-  building(p, 'burgherhouse', 1, 98, 336);
-  building(p, 'market', 2, 178, 342);
-  building(p, 'woodhouse', 2, 222, 344);
-  building(p, 'd_lantern', 0, 118, 340);
-  building(p, 'd_lantern', 0, 146, 342);
+  yield* town(p, [['burgherhouse', 1, 98, 336], ['market', 2, 178, 342], ['woodhouse', 2, 222, 344], ['d_lantern', 0, 118, 340], ['d_lantern', 0, 146, 342]]);
   nature(p, 'bush', 1, 44, 334); nature(p, 'flowers', 0, 74, 340); nature(p, 'oak', 0, 24, 344); nature(p, 'oak', 2, 252, 344);
   yield;
   // Fluss
@@ -153,25 +147,42 @@ function* paintLand(part: DayPart): Generator<void, Pix> {
   }
   p.fill(road, (m) => m.poly([116, 380], [146, 380], [164, 420], [178, 480], [70, 480], [96, 420]));
   nature(p, 'reeds', 0, 78, 378); nature(p, 'reeds', 1, 182, 380); nature(p, 'flowers', 1, 96, 396); nature(p, 'rock', 0, 168, 392);
+  yield;
   nature(p, 'oak', 1, 40, 398); nature(p, 'pine', 3, 20, 404); nature(p, 'pine', 1, 232, 400); nature(p, 'oak', 3, 214, 394); nature(p, 'pine', 2, 250, 412); nature(p, 'bush', 0, 60, 402);
   yield;
   // Tageszeit
-  p.map((c, x, y) => {
-    let out = multiply(c, tone, amount);
-    if (y > 384) out = blend(out, 0x140f22, Math.min(0.78, Math.floor(((y - 384) / 70) * 6 + bayer(x, y)) / 6 * 0.78));
-    return out;
-  });
-  yield;
-  if (lit > 0) lights(p, lit);
+  const daylight = (c: number, x: number, y: number): number => {
+    const out = multiply(c, tone, amount);
+    return y > 384 ? blend(out, 0x140f22, Math.min(0.78, Math.floor(((y - 384) / 70) * 6 + bayer(x, y)) / 6 * 0.78)) : out;
+  };
+  for (let y = 0; y < TITLE_H; y += BAND) {
+    p.map(daylight, y, Math.min(TITLE_H, y + BAND));
+    yield;
+  }
+  if (lit > 0) yield* lights(p, lit);
   return p;
+}
+/** Zeilen je Schritt beim Umfärben des ganzen Bildes. */
+const BAND = 80;
+
+/** Jedes Haus ist ein eigener Schritt: Sein Voxelmodell zu rastern kostet auf dem Telefon Dutzende Millisekunden. */
+function* town(p: Pix, houses: readonly (readonly [BuildingTypeId, 0 | 1 | 2 | 3, number, number])[]): Generator<void, void> {
+  for (const [type, tier, x, y] of houses) {
+    building(p, type, tier, x, y);
+    yield;
+  }
 }
 
 /** Fenster und Laternen erhellen die abgedunkelte Stadt. */
-function lights(p: Pix, lit: number): void {
+function* lights(p: Pix, lit: number): Generator<void, void> {
   const night = new Pix(TITLE_W, TITLE_H);
-  // Dieselben Bauten noch einmal, nur als Leuchtebene.
-  for (const [type, tier, x, y] of LIT) glowOf(night, type, tier, x, y);
+  // Dieselben Bauten noch einmal, nur als Leuchtebene; ihre Bilder liegen noch im Zwischenspeicher.
+  for (const [type, tier, x, y] of LIT) {
+    glowOf(night, type, tier, x, y);
+    yield;
+  }
   for (let y = 0; y < TITLE_H; y++) for (let x = 0; x < TITLE_W; x++) if (night.alpha(x, y) > 0) p.set(x, y, night.color(x, y), lit);
+  yield;
   for (const [x, y, r] of [[118, 322, 26], [146, 324, 26], [178, 332, 34], [66, 318, 26], [98, 326, 24], [232, 312, 26], [138, 286, 44]] as const) glow(p, x, y, r, 0xffa040, 0.42 * lit, r * 0.62);
 }
 const LIT = [
@@ -179,9 +190,9 @@ const LIT = [
   ['tavern', 2, 232, 324], ['burgherhouse', 1, 98, 336], ['market', 2, 178, 342], ['woodhouse', 2, 222, 344], ['d_lantern', 0, 118, 340], ['d_lantern', 0, 146, 342],
 ] as const;
 function glowOf(p: Pix, type: (typeof LIT)[number][0], tier: 0 | 1 | 2 | 3, x: number, y: number): void {
-  const m = modelFor(type).build({ tier, frame: 0 }), r = rasterize(m);
+  const { r, w, d } = buildingRaster(type, tier);
   // Verdeckende Bauten löschen das Licht dahinter.
-  const X = x - (r.originX + m.w - m.d), Y = y - (r.originY + (m.w + m.d) / 2);
+  const X = x - (r.originX + w - d), Y = y - (r.originY + (w + d) / 2);
   for (let j = 0; j < r.height; j++) for (let i = 0; i < r.width; i++) {
     const o = (j * r.width + i) * 4, tx = X + i, ty = Y + j;
     if (r.rgba[o + 3]! < 200 || tx < 0 || ty < 0 || tx >= p.width || ty >= p.height) continue;
@@ -199,7 +210,7 @@ function paintClouds(part: DayPart): TitleLayers['clouds'] {
   });
 }
 
-function paintMill(part: DayPart): TitleLayers['mill'] {
+function* paintMill(part: DayPart): Generator<void, TitleLayers['mill']> {
   const { tone, amount, lit } = MOODS[part], model = modelFor('mill'), count = model.frames ?? 1;
   const frames: PixelRaster[] = [];
   let x = 0, y = 0;
@@ -210,6 +221,7 @@ function paintMill(part: DayPart): TitleLayers['mill'] {
     x = MILL.x - (r.originX + m.w - m.d);
     y = MILL.y - (r.originY + (m.w + m.d) / 2);
     frames.push(p);
+    yield;
   }
   return { frames, x, y };
 }
@@ -221,7 +233,7 @@ export function* paintTitle(part: DayPart): Generator<void, TitleLayers> {
   yield;
   const land = yield* paintLand(part);
   yield;
-  const mill = paintMill(part);
+  const mill = yield* paintMill(part);
   releaseSprites();
   return { part, back, land, clouds, mill };
 }

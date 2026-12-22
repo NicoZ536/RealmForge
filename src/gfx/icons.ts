@@ -44,6 +44,8 @@ function buildingIcon(type: BuildingTypeId, maxLevel: number): PixelRaster {
 }
 
 const cache = new Map<IconName, PixelRaster>();
+/** Liegen die Pixel schon vor? Gebäude kosten beim ersten Mal bis zu 50 ms. */
+export const iconReady = (name: IconName): boolean => cache.has(name);
 /** Reine Pixeldaten eines Icons. Unbekannte Namen liefern ein gut sichtbares Fragezeichen. */
 export function iconRaster(name: IconName): PixelRaster {
   const hit = cache.get(name);

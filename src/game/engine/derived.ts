@@ -13,6 +13,8 @@ import { terrainAt } from './world';
  */
 export interface Derived {
   mods: ModTable;
+  /** Was zu `mods` hinzukäme, wären alle Gebäude in Betrieb und voll besetzt. */
+  idleMods: ModTable;
   capacity: Record<ResourceId, number>;
   popCap: number;
   assigned: number;
@@ -48,6 +50,9 @@ export function derived(state: GameState): Derived {
 
 /** Summe aller additiven Modifikatoren für einen Schlüssel (0 = kein Bonus). */
 export const mod = (state: GameState, key: ModKey): number => derived(state).mods.get(key) ?? 0;
+
+/** Wie `mod`, aber unabhängig davon, ob Gebäude gerade ruhen oder unterbesetzt sind. */
+export const fullMod = (state: GameState, key: ModKey): number => mod(state, key) + (derived(state).idleMods.get(key) ?? 0);
 
 /** Tatsächliche Grundfläche unter Berücksichtigung der Drehung. */
 export function footprint(b: Pick<Building, 'type' | 'rot'>): [number, number] {
@@ -89,6 +94,7 @@ export function adjacencyBonus(state: GameState, b: Pick<Building, 'type' | 'rot
 
 function compute(state: GameState): Derived {
   const mods = buildModTable(state);
+  const idleMods = new Map<ModKey, number>();
   const get = (key: ModKey) => mods.get(key) ?? 0;
   const roads = roadTiles(state);
   const byUid = new Map<number, Building>();
@@ -103,6 +109,7 @@ function compute(state: GameState): Derived {
     if (b.level <= 0) continue;
     const def = BUILDING_MAP[b.type];
     const staff = b.paused ? 0 : staffing(b);
+    if (staff < 1) for (const e of def.effectsPerLevel ?? []) idleMods.set(e.mod, (idleMods.get(e.mod) ?? 0) + e.add * b.level * (1 - staff));
     assigned += b.workers;
     slots += slotsOf(b);
     popCap += scaled(def.housing, b.level);
@@ -135,7 +142,7 @@ function compute(state: GameState): Derived {
   }
 
   return {
-    mods, capacity, assigned, slots, order, speed, coverage, byUid, goldIncome, upkeep, beauty,
+    mods, idleMods, capacity, assigned, slots, order, speed, coverage, byUid, goldIncome, upkeep, beauty,
     popCap: Math.max(POPULATION.minimum, Math.floor(popCap * (1 + get('pop.cap')))),
     security: security + get('security.flat'),
     researchSpeed: (1 + research) * (1 + get('research.speed')),

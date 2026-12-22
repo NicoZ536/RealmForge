@@ -14,7 +14,7 @@ export interface DynastyDraft { rulerName: string; kingdomName: string; heritage
 
 const KEEP: readonly [string, string][] = [['ui:legacy', 'Vermächtnispunkte und Vermächtnisse'], ['ui:trophy', 'Errungenschaften'], ['nav:research', 'Dynastie-Chronik'], ['ui:gear', 'Einstellungen']];
 const LOSE: readonly [string, string][] = [
-  ['ui:home', 'Gebäude und Einwohner'], ['ui:storage', 'Waren und Gold'], ['tech:science', 'Forschung und Zeitalter'], ['ui:star', 'Level und Talente'],
+  ['ui:home', 'Gebäude und Bewohner'], ['ui:storage', 'Waren und Gold'], ['tech:science', 'Forschung und Zeitalter'], ['ui:star', 'Level und Talente'],
   ['nav:map', 'Regionen und Verträge'], ['ui:sword', 'Truppen und Weltwunder'], ['ui:quest', 'Laufende Aufgaben'],
 ];
 const points = (v: number) => v.toLocaleString('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 });

@@ -195,6 +195,17 @@ export const RESOURCE_ICONS: Record<ResourceId, Painter> = {
     p.part(0xf6b39c, (m) => m.ellipse(18.6, 9.6, 3.2, 4.2), { round: 1.4 });
     p.fill(0xa92638, (m) => m.arc(18.6, 9.6, 1.6, 1, 0, 300), { clip: true });
   },
+  brocade: (p) => {
+    // Goldener Ballen mit eingewebtem Rautenmuster und purpurnem Futter.
+    p.part(0x7a2f7c, (m) => m.poly([2.4, 9], [12, 6], [21.6, 13], [21.6, 21.6], [17.4, 20], [13.6, 22.8], [9, 20], [5.6, 21.6], [2.4, 18.6]), { round: 2.6 });
+    p.part(C.gold, (m) => m.poly([2.4, 9], [12, 6], [21.6, 12.6], [21.6, 18], [17.4, 16.6], [13.6, 19.4], [9, 16.6], [5.6, 18.2], [2.4, 15.2]), { round: 2.6 });
+    p.fill(0xa8641a, (m) => m.grid(5, 12, ['..#.....#.....#', '.#.#...#.#...#.', '#...#.#...#.#..', '.#.#...#.#...#.', '..#.....#.....#']), { clip: true });
+    p.part(C.gold, (m) => m.line(5.6, 6, 18, 9.4, 8.6), { round: 4 });
+    p.fill(0xa8641a, (m) => m.grid(5, 3, ['.#...#...#..', '#.#.#.#.#.#.', '.#...#...#..']), { clip: true });
+    p.part(0xb04fb0, (m) => m.ellipse(18.6, 9.6, 3.2, 4.2), { round: 1.4 });
+    p.fill(0x5f2362, (m) => m.arc(18.6, 9.6, 1.6, 1, 0, 300), { clip: true });
+    glint(p, 6, 4, 1, 0xfff0b0);
+  },
   flour: (p) => {
     p.part(0xd9bb87, (m) => m.poly([5, 9], [19, 9], [21.4, 17], [20, 22.4], [4, 22.4], [2.6, 17]), { round: 4 });
     p.part(C.white, (m) => m.ellipse(12, 8, 7.4, 4.6), { round: 3.6, bias: 0.1 });
@@ -352,5 +363,18 @@ export const RESOURCE_ICONS: Record<ResourceId, Painter> = {
     p.part(0xd89a22, (m) => m.poly([12, 10], [13.4, 15.6], [10.6, 15.6]), { round: 1, edge: false });
     p.fill(0x1fb5a5, (m) => m.rect(6, 15, 2, 1).rect(16, 15, 2, 1).rect(7, 17, 1, 1).rect(16, 17, 1, 1));
     p.fill(0x9c5d18, (m) => m.path(1, [17, 5.6], [18, 8], [16.6, 9.4]), { clip: true });
+  },
+  regalia: (p) => {
+    // Krone auf purpurnem Kissen, dahinter das Zepter.
+    p.part(C.gold, (m) => m.line(4, 21, 20, 3.6, 2.2), { round: 1 });
+    p.part(0x5ad0f0, (m) => m.ellipse(20.4, 3.2, 2.4), { round: 1.8 });
+    p.part(0x7a2f9a, (m) => m.poly([2.6, 17], [12, 15], [21.4, 17], [22, 22], [12, 23], [2, 22]), { round: 3 });
+    p.fill(0xffce52, (m) => m.rect(1, 21, 2, 2).rect(21, 21, 2, 2));
+    p.part(C.gold, (m) => m.poly([4.6, 17], [3, 7], [7.6, 11], [12, 4], [16.4, 11], [21, 7], [19.4, 17]), { round: 2 });
+    p.part(0xe62f5b, (m) => m.ellipse(12, 13.6, 2), { round: 1.6 });
+    p.fill(0x58c8ff, (m) => m.rect(7, 14, 2, 2).rect(15, 14, 2, 2), { clip: true });
+    p.fill(0xfff0b4, (m) => m.rect(3, 6, 1, 1).rect(12, 4, 1, 1).rect(20, 6, 1, 1));
+    p.fill(0x9c5d18, (m) => m.rect(5, 17, 14, 1), { clip: true });
+    glint(p, 12, 7, 1);
   },
 };

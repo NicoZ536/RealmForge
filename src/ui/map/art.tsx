@@ -1,10 +1,11 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
-import type { KingdomId, RegionId, TroopId } from '../../game/types';
+import type { TroopId } from '../../game/types';
 import { TROOP_MAP } from '../../game/data/troops';
 import { rasterUrl } from '../../gfx/icons/url';
 import { Pix, type PixelRaster } from '../../gfx/pixel';
 import { FIGURE_H, trooper, type Pose, type Team } from './figures';
-import { courtScene, paradeScene, regionScene } from './scenes';
+import type { SceneKey } from './paint-jobs';
+import { paint } from './painter';
 import css from './map.module.css';
 
 const urls = new Map<string, string>();
@@ -14,12 +15,13 @@ function urlOf(key: string, make: () => PixelRaster): string {
   return hit;
 }
 
-export type SceneKey = `region:${RegionId}` | `sketch:${RegionId}` | `court:${KingdomId}` | 'parade';
-const draw = (key: SceneKey): PixelRaster => {
-  if (key === 'parade') return paradeScene();
-  const [kind, id] = key.split(':') as ['region' | 'sketch' | 'court', string];
-  return kind === 'court' ? courtScene(id as KingdomId) : regionScene(id as RegionId, kind === 'region');
-};
+const scenes = new Map<SceneKey, Promise<void>>();
+/** Lässt ein Bild höchstens einmal malen, auch wenn mehrere Stellen zugleich danach fragen. */
+function load(scene: SceneKey): Promise<void> {
+  let hit = scenes.get(scene);
+  if (!hit) scenes.set(scene, (hit = paint({ kind: 'scene', scene }).then((raster) => { urlOf(scene, () => raster); })));
+  return hit;
+}
 
 /** Landschaftsbild. Entsteht nach dem ersten Bildaufbau und bleibt im Speicher. */
 export function SceneArt({ scene, label, className, children, style }: { scene: SceneKey; label?: string; className?: string; children?: ReactNode; style?: CSSProperties }) {
@@ -27,8 +29,9 @@ export function SceneArt({ scene, label, className, children, style }: { scene: 
   const url = urls.get(scene);
   useEffect(() => {
     if (urls.has(scene)) return undefined;
-    const timer = setTimeout(() => { urlOf(scene, () => draw(scene)); ready(scene); }, 0);
-    return () => clearTimeout(timer);
+    let live = true;
+    void load(scene).then(() => { if (live) ready(scene); });
+    return () => { live = false; };
   }, [scene]);
   return (
     <div className={className ?? css.hero} role={label ? 'img' : undefined} aria-label={label} style={{ ...style, ...(url ? { backgroundImage: `url(${url})` } : {}) }}>

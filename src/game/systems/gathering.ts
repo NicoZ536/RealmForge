@@ -11,13 +11,13 @@ const fail = (error: string): { ok: false; error: string } => ({ ok: false, erro
 
 export const isRushing = (state: GameState): boolean => state.gather.rushUntil > state.time;
 
-/** Ertrag eines normalen Tippens. */
+/** Mittlerer Ertrag eines normalen Tippens. Bruchteile sammeln sich in `gather.rest` an, so zählt auch der kleinste Bonus. */
 export function gatherPower(state: GameState, id: GatherId, tool = state.gather.tools[id]): number {
   const def = GATHER_MAP[id];
   const own = def.base * (1 + tool) * GATHER.toolGrowth ** tool;
   const share = (computeRates(state)[def.resource].produced / 60) * GATHER.productionSeconds;
   const bonus = 1 + mod(state, 'gather.all') + mod(state, `gather.${id}`);
-  return Math.max(1, Math.round((own + share) * bonus * (isRushing(state) ? GATHER.rushMultiplier : 1)));
+  return Math.max(1, (own + share) * bonus * (isRushing(state) ? GATHER.rushMultiplier : 1));
 }
 
 export const critChance = (state: GameState): number => Math.min(0.6, GATHER.critChance + mod(state, 'gather.crit'));
@@ -28,7 +28,11 @@ export function gather(state: GameState, id: GatherId): ActionResult<{ amount: n
   if (state.age < def.age) return fail('Noch nicht verfügbar');
   if (freeSpace(state, def.resource) <= 0) return fail('Das Lager ist voll');
   const crit = randomFrom(state) < critChance(state);
-  const amount = gain(state, def.resource, Math.round(gatherPower(state, id) * (crit ? critPower(state) : 1)));
+  // Gutgeschrieben werden ganze Einheiten; der Rest zählt beim nächsten Handgriff mit.
+  const total = gatherPower(state, id) * (crit ? critPower(state) : 1) + (state.gather.rest[id] ?? 0);
+  const whole = Math.floor(total + 1e-9);
+  state.gather.rest[id] = Math.max(0, total - whole);
+  const amount = gain(state, def.resource, whole, 'gather');
   count(state, `gathered.${id}`, amount);
   count(state, 'taps');
   if (!isRushing(state)) {
@@ -52,7 +56,7 @@ export function upgradeTool(state: GameState, id: GatherId): ActionResult {
   if (state.gather.tools[id] >= GATHER.maxTool) return fail('Meisterwerkzeug erreicht');
   const cost = toolCost(state, id);
   if (!canAfford(state, cost)) return fail(missingText(state, cost));
-  spend(state, cost);
+  spend(state, cost, 'tools');
   state.gather.tools[id]++;
   count(state, 'toolUpgrades');
   return { ok: true, value: undefined };

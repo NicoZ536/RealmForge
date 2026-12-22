@@ -6,6 +6,7 @@ import { mod, touch } from '../engine/derived';
 import { requirementText, unmetRequirements } from '../engine/metrics';
 import { canAfford, gain, missingText, spend } from '../engine/resources';
 import { emit } from '../engine/signals';
+import { refreshRecipes } from './buildings';
 
 const fail = (error: string): { ok: false; error: string } => ({ ok: false, error });
 
@@ -21,7 +22,7 @@ export function grantXp(state: GameState, amount: number): void {
     state.xp -= xpForNext(state.level);
     state.level++;
     state.talentPoints++;
-    gain(state, 'gold', levelGold(state.level));
+    gain(state, 'gold', levelGold(state.level), 'reward');
     emit({ type: 'levelUp', level: state.level });
   }
 }
@@ -34,9 +35,10 @@ export function advanceAge(state: GameState): ActionResult<AgeIndex> {
   const unmet = unmetRequirements(state, next.requirements);
   if (unmet[0]) return fail(requirementText(unmet[0]));
   if (!canAfford(state, next.cost)) return fail(missingText(state, next.cost));
-  spend(state, next.cost);
+  spend(state, next.cost, 'realm');
   state.age = next.index;
   touch(state);
+  refreshRecipes(state);
   grantXp(state, 60 * 4 ** next.index);
   emit({ type: 'ageUp', age: next.index });
   return { ok: true, value: next.index };
@@ -66,7 +68,7 @@ export const respecCost = (state: GameState): number => state.level * 50;
 export function resetTalents(state: GameState): ActionResult {
   const points = Object.values(state.talents).reduce((s, r) => s + r, 0);
   if (points === 0) return fail('Noch keine Talente gelernt');
-  if (!spend(state, { gold: respecCost(state) })) return fail('Nicht genug Gold');
+  if (!spend(state, { gold: respecCost(state) }, 'realm')) return fail('Nicht genug Gold');
   state.talents = {};
   state.talentPoints += points;
   touch(state);

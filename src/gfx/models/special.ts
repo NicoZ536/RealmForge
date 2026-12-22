@@ -428,6 +428,66 @@ const observatory: BuildingModel = {
   },
 };
 
+// ═════════════════════════ Hofmanufaktur ═════════════════════════
+
+/** Goldene Krone mit Edelsteinen, frei schwebend zwischen zwei Schritten. */
+function crown(m: Voxels, cx: number, cy: number, z: number, r: number, frame: number): void {
+  for (let i = 0; i < 40; i++) {
+    const a = (i / 40) * Math.PI * 2, x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r, peak = i % 8 === 0;
+    m.set(x, y, z, 0xc98a24).set(x, y, z + 1, i % 8 === 4 ? MAT.glow(i % 16 === 4 ? 0xff4d6d : 0x58c8ff) : COL.gold).set(x, y, z + 2, COL.gold);
+    if (i % 8 <= 1 || i % 8 === 7) m.set(x, y, z + 3, 0xf6cf6a);
+    if (peak) m.set(x, y, z + 4, 0xffe28a).set(x, y, z + 5, MAT.glow((i / 8 + frame) % 5 === 0 ? 0xffffff : 0xfff0b0));
+  }
+}
+
+const courtworks: BuildingModel = {
+  frames: 4, fps: 3,
+  smoke: (t) => [[5, 5, by(t, [38, 42, 46, 48])]],
+  sparkle: (t) => [[17, 25, 10], [30, 13, by(t, [30, 34, 44, 48])]],
+  build: ({ tier, frame }) => {
+    const m = new Voxels(48, 32, 78);
+    const wall = by(tier, [0xeadbb8, 0xf0e3c4, 0xf5ead0, 0xfaf1dc]), roofing = by(tier, [0x6a4a78, 0x5d3f80, 0x4d368a, 0x3f3296]);
+    const plaster = MAT.plaster(wall), trim = MAT.flat(tier >= 2 ? COL.gold : 0xc9a063), tiles = MAT.shingles(roofing), h = by(tier, [15, 18, 20, 21]);
+    ground(m, paving(0xd3c6ac, 4), 1, 0, 2, 7);
+    // Langer Werksaal mit hohen Bogenfenstern: Licht ist hier das wichtigste Werkzeug.
+    const hall = body(3, 3, by(tier, [26, 28, 28, 28]), 15);
+    shell(m, hall, 0, h, plaster).box(hall.x, hall.y, 0, hall.w, hall.d, 2, MAT.stone(0xb3a78f));
+    quoins(m, hall, 0, h, MAT.flat(shade(wall, 0.86))); cornice(m, hall, h - 1, trim);
+    for (const f of ALL_FACES) along(hall, [f], f[1] === 'y' ? 4 : 2, 3, (ff, at, u) => windowPane(m, ff, at, u, 4, { w: 3, h: h - 8, frame: tier >= 2 ? 0xd9a441 : 0x9c7a4c, arch: true, mullion: true }));
+    roof(m, hall, h, 'x', tiles, { steep: 1.05, over: 2, wall: plaster, trim, ridge: trim });
+    chimney(m, 4, 4, h + 4, by(tier, [16, 17, 19, 20]), 3);
+    // Eckpavillon: erst ein Türmchen, später eine Kuppel mit der Krone des Reiches
+    const pav = body(by(tier, [28, 29, 29, 29]), 4, 16, 16), ph = h + by(tier, [2, 5, 7, 8]);
+    shell(m, pav, 0, ph, plaster).box(pav.x, pav.y, 0, pav.w, pav.d, 2, MAT.stone(0xb3a78f));
+    quoins(m, pav, 0, ph, trim); cornice(m, pav, ph - 1, trim, 1, 2);
+    for (const f of ['+x', '-y'] as const) along(pav, [f], 2, 3, (ff, at, u) => windowPane(m, ff, at, u, 5, { w: 3, h: h - 8, frame: 0xd9a441, arch: true, mullion: true }));
+    const cx = pav.x + 7, cy = pav.y + 7, front = pav.y + pav.d - 1;
+    door(m, '+y', front, cx - 1, 0, { w: 4, h: 8, frame: tier >= 2 ? COL.gold : COL.darkWood, paint: MAT.planks(0x6d2f58) });
+    rosette(m, '+y', front, cx + 1, ph - 7, by(tier, [2, 2.6, 3, 3]), [0xff6b8a, 0xffd76b, 0x6fc3ff, 0xb48bff], tier >= 2 ? COL.gold : 0x9c7a4c);
+    if (tier <= 1) {
+      spire(m, pav, ph, by(tier, [14, 18, 0, 0]), tiles, COL.gold);
+    } else {
+      tube(m, cx, cy, ph, 7.4, 4, plaster).cylinder(cx, cy, ph + 4, 8, 1, trim);
+      for (let a = 0; a < 8; a++) m.box(Math.round(cx + Math.cos((a * Math.PI) / 4) * 7) - 1, Math.round(cy + Math.sin((a * Math.PI) / 4) * 7) - 1, ph + 1, 2, 2, 3, MAT.glow(COL.window));
+      dome(m, cx, cy, ph + 5, 7.4, 8, MAT.shingles(roofing), COL.gold, 8);
+      m.box(cx - 1, cy - 1, ph + 13, 3, 3, 3, MAT.flat(COL.gold));
+      crown(m, cx, cy, ph + 16, by(tier, [0, 0, 4, 5]), frame);
+    }
+    // Wappenbanner aus Goldbrokat
+    for (const u of [pav.x + 1, pav.x + pav.w - 4]) wallBanner(m, '+y', front, u, h - 9, 3, 10, 0xb98a1e, 0xfff0b4);
+    // Hof: Trockengestell mit Brokatbahnen, Ambosstisch, Truhe voller Edelsteine
+    const sway = frame % 2;
+    m.box(4, 22, 0, 1, 1, 11, MAT.flat(COL.wood)).box(22, 22, 0, 1, 1, 11, MAT.flat(COL.wood)).box(4, 22, 11, 19, 1, 1, MAT.flat(COL.darkWood));
+    for (const [i, c] of [[0, 0xe8b83a], [1, 0xa62c5a], [2, 0xe8b83a]] as const) m.box(6 + i * 5, 22 + (i === 1 ? sway : 0), 2, 4, 1, 9, (x, _y, z) => ((x + z) % 4 === 0 ? 0xfff0b4 : shade(c, 0.9 + ((x + i) % 3) * 0.08)));
+    m.box(27, 25, 0, 6, 4, 4, MAT.planks(0x8a5a32)).box(28, 26, 4, 4, 2, 1, MAT.flat(COL.iron)); m.set(29, 26, 5, MAT.glow(0xffd76b)).set(30, 27, 5, COL.gold);
+    crate(m, 15, 25, 0, 5, 0x7a4a86, MAT.glow(0xff5c86)); m.set(17, 27, 5, MAT.glow(0x6fd0ff)).set(18, 26, 5, MAT.glow(0x9af07a));
+    if (tier >= 1) { barrel(m, 9, 26); lanternPost(m, 45, 28, 0, 9); }
+    if (tier >= 2) { lanternPost(m, 24, 29, 0, 9); bush(m, 38, 26, 0, 3, 0x4f9440, 0xffd76b, 2); }
+    if (tier === 3) flag(m, 45, 22, 0, 24, 0x6d2f9a, frame, { len: 8, tall: 6, axis: 'y', accent: COL.gold });
+    return m;
+  },
+};
+
 // ═════════════════════════ Weltwunder-Bauplatz ═════════════════════════
 
 const wonder: BuildingModel = {
@@ -476,4 +536,4 @@ const wonder: BuildingModel = {
   },
 };
 
-export const SPECIAL_MODELS: ModelRegistry = { alchemylab, magetower, cathedral, university, observatory, wonder };
+export const SPECIAL_MODELS: ModelRegistry = { alchemylab, magetower, cathedral, university, observatory, courtworks, wonder };

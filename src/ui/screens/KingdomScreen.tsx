@@ -3,14 +3,19 @@ import { DAY_LENGTH } from '../../gfx/scene/daylight';
 import { KingdomScene } from '../../gfx/scene/KingdomScene';
 import { constructionQueue, helpBuild } from '../../game/systems/buildings';
 import { derived } from '../../game/engine/derived';
-import { act, game, movePlacement, onSignal, openSheet, settings, useUi } from '../../store';
+import type { GameState } from '../../game/types';
+import { act, game, movePlacement, onSignal, openSheet, settings, useDialog, useUi } from '../../store';
+import { calm } from '../kit';
 import { GatherDock } from '../kingdom/GatherDock';
 import { PlacementPanel, type Site } from '../kingdom/PlacementPanel';
+import { createMoodWatch } from '../kingdom/mood';
 import { QuestBand } from '../kingdom/QuestBand';
 import { RealmButtons } from '../kingdom/RealmButtons';
 import { gatherAt, stage } from '../kingdom/stage';
 import { WorkList } from '../kingdom/WorkList';
 import css from '../kingdom/kingdom.module.css';
+
+const inProgress = (state: GameState, uid: number): boolean => constructionQueue(state).some((b) => b.uid === uid);
 
 /** Lebendiges Dorf mit sparsamer Bedienung darüber. Bleibt dauerhaft eingehängt; bei `active = false` pausiert die Szene. */
 export function KingdomScreen({ active }: { active: boolean }) {
@@ -22,7 +27,13 @@ export function KingdomScreen({ active }: { active: boolean }) {
   const openUid = useUi((s) => { const sheet = s.sheets[s.sheets.length - 1]; return sheet?.name === 'building' ? sheet.params.uid : null; });
   /** In der Bauliste aufgeklappte Baustelle. */
   const [pinned, setPinned] = useState<number | null>(null);
+  /** Über „Auf der Karte zeigen“ markierte Baustelle. */
+  const focused = useRef<number | null>(null);
   const [site, setSite] = useState<Site | null>(null);
+  /** Das erste Bild entsteht verteilt über mehrere Takte; so lange deckt ein Schleier die leere Fläche. */
+  const [ready, setReady] = useState(false);
+  const dialog = useDialog();
+  const covered = useUi((s) => s.sheets.length > 0) || dialog !== null;
 
   useEffect(() => {
     if (!canvas.current) return undefined;
@@ -44,19 +55,33 @@ export function KingdomScreen({ active }: { active: boolean }) {
       onTapEmpty: (tile) => {
         stage.ground = { ...tile, at: performance.now() };
         setPinned(null);
+        // Auch die Markierung aus „Auf der Karte zeigen“, die nicht an der Bauliste hängt.
+        focused.current = null;
+        scene.setSelected(null);
       },
       onPlacementChange: (p) => {
         setSite({ ok: p.ok, error: p.error, bonus: p.bonus });
         movePlacement(p.x, p.y);
       },
-      reducedMotion: () => settings.get().reducedMotion,
+      onTapWonder: (wonder) => openSheet('wonders', { wonder }),
+      onReady: () => setReady(true),
+      reducedMotion: calm,
       dayNight: () => settings.get().dayNight,
       showGrid: () => settings.get().showGrid,
     });
     stage.scene = scene;
+    const moodOf = createMoodWatch();
     const setTime = () => {
       const state = game.peek();
-      if (state) scene.setTimeOfDay(settings.get().dayNight ? (state.time / DAY_LENGTH) % 1 : null);
+      if (!state) return;
+      scene.setTimeOfDay(settings.get().dayNight ? (state.time / DAY_LENGTH) % 1 : null);
+      scene.setMood(moodOf(state));
+      // Fertig, abgebrochen oder abgerissen: Die Markierung der Baustelle hat ihren Zweck erfüllt.
+      setPinned((uid) => (uid !== null && !inProgress(state, uid) ? null : uid));
+      if (focused.current !== null && !inProgress(state, focused.current)) {
+        focused.current = null;
+        scene.setSelected(null);
+      }
     };
     setTime();
     const offGame = game.subscribe(setTime);
@@ -83,6 +108,8 @@ export function KingdomScreen({ active }: { active: boolean }) {
     scene?.start();
     return () => scene?.stop();
   }, [active]);
+
+  useEffect(() => { stage.scene?.setQuiet(covered); }, [covered]);
 
   // Von Leisten verdeckte Ränder zählen beim Zentrieren nicht mit.
   useEffect(() => {
@@ -121,6 +148,7 @@ export function KingdomScreen({ active }: { active: boolean }) {
     if (!active || typeof params.focus !== 'number') return;
     stage.scene?.focusBuilding(params.focus, 3);
     stage.scene?.setSelected(params.focus);
+    focused.current = inProgress(game.getState(), params.focus) ? params.focus : null;
   }, [active, params]);
 
   const show = useCallback((uid: number) => {
@@ -131,6 +159,7 @@ export function KingdomScreen({ active }: { active: boolean }) {
   return (
     <div className={css.screen} data-active={active} aria-hidden={!active} data-testid="kingdom">
       <canvas ref={canvas} className={css.canvas} aria-label="Dein Königreich. Gebäude, Bäume und Felsen lassen sich antippen." />
+      <div className={css.veil} data-gone={ready} aria-hidden />
       <div ref={top} className={css.top}>{!placement && <QuestBand />}</div>
       {!placement && (
         <div className={css.rails}>

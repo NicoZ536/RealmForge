@@ -3,6 +3,7 @@ import type { Cost, ResourceId } from '../../game/types';
 import { RESOURCE_MAP } from '../../game/data/resources';
 import { short } from '../../utils/format';
 import { Icon } from './Icon';
+import { calm } from './motion';
 
 const cls = (...parts: (string | false | undefined)[]) => parts.filter(Boolean).join(' ');
 
@@ -92,7 +93,7 @@ export function AnimatedNumber({ value, format = short }: { value: number; forma
   useEffect(() => {
     const from = current.current;
     if (from === value) return;
-    const length = document.documentElement.classList.contains('reduced-motion') ? 1 : 450;
+    const length = calm() ? 1 : 450;
     const start = performance.now();
     let frame = 0;
     const step = (now: number) => {

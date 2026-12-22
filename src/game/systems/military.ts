@@ -133,7 +133,7 @@ export function maxRecruits(state: GameState, id: TroopId): number {
 export function recruit(state: GameState, id: TroopId, amount: number): ActionResult {
   const blocker = recruitBlocker(state, id, amount);
   if (blocker) return fail(blocker);
-  spend(state, recruitCost(id, amount));
+  spend(state, recruitCost(id, amount), 'military');
   const { training } = state.military;
   const last = training[training.length - 1];
   if (last && last.troop === id) last.count += amount;
@@ -146,7 +146,7 @@ export function cancelTraining(state: GameState, index: number): ActionResult {
   const order = state.military.training[index];
   if (!order) return fail('Auftrag nicht gefunden');
   state.military.training.splice(index, 1);
-  gainAll(state, recruitCost(order.troop, order.count));
+  gainAll(state, recruitCost(order.troop, order.count), 'military');
   return done;
 }
 
@@ -189,7 +189,7 @@ export function equipmentBlocker(state: GameState): string | null {
 export function upgradeEquipment(state: GameState): ActionResult {
   const blocker = equipmentBlocker(state);
   if (blocker) return fail(blocker);
-  spend(state, equipmentCost(state));
+  spend(state, equipmentCost(state), 'military');
   state.military.equipment++;
   count(state, 'equipment');
   addLog(state, 'ui:sword', `Die Waffenkammer meldet Ausrüstung Stufe ${state.military.equipment}.`, 'good');
@@ -316,7 +316,7 @@ export function expeditionReward(state: GameState, reward: Reward): { resources:
 /** Fehlende Freischaltung einer Expedition (unabhängig von Truppen und Proviant) oder null. */
 export function expeditionLock(state: GameState, id: string): string | null {
   const def = EXPEDITION_MAP[id];
-  if (!def) return 'Unbekannte Expedition';
+  if (!def) return 'Unbekannter Feldzug';
   if (state.age < def.age) return requirementText({ metric: 'age', min: def.age });
   if (!def.repeatable && (state.military.expeditionsDone[id] ?? 0) > 0) return 'Bereits siegreich abgeschlossen';
   const status = state.regions[def.region].status;
@@ -344,8 +344,8 @@ export function startExpedition(state: GameState, id: string, troops: Squad): Ac
   const blocker = expeditionBlocker(state, id, troops);
   if (blocker) return fail(blocker);
   const def = EXPEDITION_MAP[id];
-  if (!def) return fail('Unbekannte Expedition');
-  spend(state, def.supplies);
+  if (!def) return fail('Unbekannter Feldzug');
+  spend(state, def.supplies, 'military');
   const squad: Squad = {};
   for (const troop of TROOP_IDS) {
     const n = troops[troop] ?? 0;
@@ -406,7 +406,7 @@ function finishExpedition(state: GameState): void {
   let gains: Cost = {};
   if (victory) {
     const reward = expeditionReward(state, def.reward);
-    gains = gainAll(state, reward.resources);
+    gains = gainAll(state, reward.resources, 'military');
     grantXp(state, reward.xp);
     if (def.reward.effects) addEffect(state, def.reward.effects.name, def.reward.effects.effects, def.reward.effects.duration);
     state.military.expeditionsDone[def.id] = (state.military.expeditionsDone[def.id] ?? 0) + 1;
@@ -479,7 +479,7 @@ function resolveRaid(state: GameState): void {
   let text: string;
   let note: string;
   if (victory) {
-    gains = { gold: gain(state, 'gold', minutesOf(state, 'gold', RAID.rewardGoldMinutes, RAID.rewardGold[state.age] ?? 0)) };
+    gains = { gold: gain(state, 'gold', minutesOf(state, 'gold', RAID.rewardGoldMinutes, RAID.rewardGold[state.age] ?? 0), 'raid') };
     grantXp(state, RAID.xp[state.age] ?? 0);
     addEffect(state, 'Stolz der Verteidiger', [{ mod: 'happiness.flat', add: 3 }], 600);
     count(state, 'raidsRepelled');
@@ -490,7 +490,7 @@ function resolveRaid(state: GameState): void {
     const targets = [...RAID.targets].sort((a, b) => state.resources[b] * RESOURCE_MAP[b].baseValue - state.resources[a] * RESOURCE_MAP[a].baseValue).slice(0, RAID.stolenKinds);
     const stolen: Cost = {};
     for (const res of targets) {
-      const taken = drain(state, res, Math.floor(state.resources[res] * share));
+      const taken = drain(state, res, Math.floor(state.resources[res] * share), 'raid');
       if (taken >= 1) stolen[res] = taken;
     }
     count(state, 'raidsLost');

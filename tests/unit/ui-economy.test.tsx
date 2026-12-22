@@ -133,7 +133,7 @@ describe('Finanzen und Handel', () => {
     expect(producers(state, 'planks').map((w) => w.recipe.id)).toEqual(['planks']);
     expect(consumers(state, 'planks').map((w) => w.recipe.id)).toContain('tools');
     const lines = flowLines(state, 'food', analyse(state).rates, 'sinks');
-    expect(lines.map((l) => l.label)).toContain('Bevölkerung');
+    expect(lines.map((l) => l.label)).toContain('Bewohner');
   });
 });
 

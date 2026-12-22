@@ -1,9 +1,9 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { PRESTIGE } from '../../game/data/balance-prestige';
-import { dynastyBlocker, heritageChoices, perkBlocker, prestigePreview } from '../../game/systems/prestige';
+import { buyablePerks, dynastyBlocker, heritageChoices, perkBlocker, prestigePreview } from '../../game/systems/prestige';
 import { PERKS } from '../../game/data/prestige';
 import { claimableCount } from '../../game/systems/quests';
-import { closeAllSheets, confirm, openScreen, session, toast, useGame } from '../../store';
+import { closeAllSheets, confirm, openScreen, openSheet, session, toast, useGame } from '../../store';
 import { ActionButton, Icon, Sheet, Tabs } from '../kit';
 import { Chronicle } from '../research/Chronicle';
 import { FoundDynasty, type DynastyDraft } from '../research/FoundDynasty';
@@ -14,9 +14,10 @@ import type { SheetProps } from '../shell/SheetHost';
 
 type Tab = 'found' | 'perks' | 'chronicle';
 
-export function PrestigeSheet({ onClose }: SheetProps<'prestige'>) {
+export function PrestigeSheet({ tab: wanted, onClose }: SheetProps<'prestige'>) {
   const state = useGame();
-  const [tab, setTab] = useState<Tab>('found');
+  // Freie Punkte gehen vor, solange keine Gründung ansteht: Sonst blieben sie nach dem Neubeginn unbemerkt liegen.
+  const [tab, setTab] = useState<Tab>(() => wanted ?? (buyablePerks(state) > 0 && !prestigePreview(state).available ? 'perks' : 'found'));
   const [perk, setPerk] = useState<string>(() => (PERKS.find((p) => perkBlocker(state, p.id) === null) ?? PERKS[0]!).id);
   const [draft, setDraft] = useState<DynastyDraft>(() => ({ rulerName: successorName(state.rulerName, PRESTIGE.nameLength), kingdomName: state.kingdomName, heritage: null }));
   const [busy, setBusy] = useState(false);
@@ -27,14 +28,14 @@ export function PrestigeSheet({ onClose }: SheetProps<'prestige'>) {
   const preview = prestigePreview(state);
   const options = { rulerName: draft.rulerName, kingdomName: draft.kingdomName, heritage: draft.heritage ?? '' };
   const blocker = dynastyBlocker(state, { ...options, seed: 0 });
-  const affordable = PERKS.filter((p) => perkBlocker(state, p.id) === null).length;
+  const affordable = buyablePerks(state);
 
   const found = async () => {
     const waiting = claimableCount(state);
     const heritage = heritageChoices(state).find((h) => h.id === options.heritage);
     const yes = await confirm({
       title: 'Neue Dynastie gründen?', danger: true, icon: 'ui:legacy', confirm: 'Dynastie gründen', cancel: 'Noch nicht',
-      text: `${state.kingdomName} endet: Gebäude, Einwohner, Waren, Forschung, Talente und Regionen gehen verloren. ${options.rulerName.trim()} beginnt mit ${preview.points} neuen Vermächtnispunkten und dem Erbe „${heritage?.name ?? ''}“.${
+      text: `${state.kingdomName} endet: Gebäude, Bewohner, Waren, Forschung, Talente und Regionen gehen verloren. ${options.rulerName.trim()} beginnt mit ${preview.points} neuen Vermächtnispunkten und dem Erbe „${heritage?.name ?? ''}“.${
         waiting > 0 ? ` Achtung: ${waiting} ${waiting === 1 ? 'Belohnung ist' : 'Belohnungen sind'} noch nicht abgeholt.` : ''}`,
     });
     if (!yes) return;
@@ -47,6 +48,7 @@ export function PrestigeSheet({ onClose }: SheetProps<'prestige'>) {
     }
     closeAllSheets();
     openScreen('kingdom');
+    openSheet('prestige', { tab: 'perks' });
   };
 
   const footer = tab === 'found' && preview.available

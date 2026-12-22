@@ -34,15 +34,24 @@ canvas, img { display: block; }
 
 :focus-visible { outline: 3px solid var(--gold-light); outline-offset: 2px; }
 
-/* Hochformat-Bühne: auf breiten Bildschirmen zentriert, nie breiter als ein großes iPhone. */
+/* Rückmeldung für jeden Knopf ohne eigenen Druckzustand: Das graue Aufblitzen von iOS ist oben abgeschaltet. */
+button:active:not(:disabled) { filter: brightness(1.1); }
+
+/* Hochformat-Bühne. Als Container bestimmt sie selbst, ab wann es eng wird: nicht jedes Fenster ist so breit wie die Bühne. */
 .stage {
   position: relative;
   height: 100%;
-  width: min(100%, calc(100dvh * 0.62), 520px);
-  min-width: min(100%, 320px);
+  width: 100%;
   margin: 0 auto;
+  container-type: inline-size;
   overflow: hidden;
+  /* Anders als hidden lässt sich clip auch nicht per Skript verschieben. */
+  overflow: clip;
   background: var(--night);
+}
+/* Auf breiten Bildschirmen zentriert, nie breiter als ein großes iPhone. Telefone nutzen immer die volle Breite, auch wenn Safaris Leisten sie kurz machen. */
+@media (min-width: 480px) {
+  .stage { width: min(100%, max(320px, 100dvh * 0.62), 520px); }
 }
 @media (min-width: 600px) and (orientation: landscape) and (min-height: 501px) {
   body { background: radial-gradient(circle at 50% 30%, #32284a, #15111f 75%); }

@@ -57,6 +57,8 @@ function start(): AudioContext | null {
     const media = (navigator as Navigator & { audioSession?: { type: string } }).audioSession;
     if (media) media.type = 'ambient';
     context = new AudioContext({ latencyHint: 'interactive' });
+    // Eine Freigabe kann erst gelingen, wenn die App schon wieder verborgen ist; auch dann herrscht Ruhe.
+    context.addEventListener('statechange', () => { if (hidden()) sleep(); });
     graph = buildGraph(context);
     applyVolumes(0);
   } catch (error) {

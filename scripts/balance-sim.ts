@@ -41,7 +41,7 @@ const table = (head: string[], rows: string[][]): void => {
 
 function report(run: RunResult): void {
   console.log(`\nProfil ${run.profile}, Seed ${run.seed}: ${clockText(run.wall)} Gesamtzeit, ${clockText(run.play)} in Sitzungen`);
-  table(['Zeitalter', 'Gesamtzeit', 'Sitzungszeit', 'Level', 'Einwohner', 'Technologien'], run.ages.map((a) => [AGES[a.age]?.name ?? '', clockText(a.wall), clockText(a.play), String(a.level), num(a.pop), String(a.techs)]));
+  table(['Zeitalter', 'Gesamtzeit', 'Sitzungszeit', 'Level', 'Bewohner', 'Technologien'], run.ages.map((a) => [AGES[a.age]?.name ?? '', clockText(a.wall), clockText(a.play), String(a.level), num(a.pop), String(a.techs)]));
 
   console.log('\nEngpässe (Sitzungszeit, in der eine Ware oder Bedingung das nächste Ziel aufhielt)');
   table(['Zeitalter', 'Wichtigste Engpässe'], run.bottlenecks.flatMap((b, i) => {

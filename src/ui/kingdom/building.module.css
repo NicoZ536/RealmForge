@@ -42,6 +42,10 @@
 .recipes button > b { font: 500 17px/1.1 var(--font-title); }
 .recipes button > div { padding: 2px 0 0; background: none; }
 .recipes button[aria-checked='true'] { background: #dcebbd; box-shadow: 0 -3px 0 var(--green-dark), 0 3px 0 var(--green-dark), -3px 0 0 var(--green-dark), 3px 0 0 var(--green-dark); }
+.locked { display: grid; gap: 6px; margin: 6px 3px; }
+.locked li { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 6px 10px; background: #ead9b0; }
+.locked span { min-width: 0; line-height: 1.2; }
+.locked b { display: block; font: 500 17px/1.1 var(--font-title); }
 .orders { display: grid; gap: 4px; margin: 6px 3px; }
 .orders li { display: flex; align-items: center; gap: 9px; padding: 2px 2px 2px 9px; background: #ead9b0; }
 .orders li > span { flex: 1; min-width: 0; line-height: 1.15; }
@@ -64,3 +68,10 @@
 .maxed { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; font: 500 18px/1.1 var(--font-title); }
 .note { margin: 5px; font-size: 15px; color: var(--ink-2); }
 .cheered { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; margin: 3px; background: var(--gold); color: #3d2408; font: 500 17px/1.1 var(--font-title); }
+
+/* ── Laufende Wirkungen ── */
+.running { display: grid; gap: 4px; margin: 6px 3px 10px; }
+.running li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 5px 8px; padding: 8px 10px; background: #e3ebc4; border-left: 5px solid var(--green); font-size: 16px; line-height: 1.2; }
+.running li[data-tone='bad'] { background: #f3cfbd; border-color: var(--red); }
+.running li > :last-child { grid-column: 1 / -1; }
+.left { display: flex; align-items: center; gap: 4px; font: 500 16px/1 var(--font-title); white-space: nowrap; }

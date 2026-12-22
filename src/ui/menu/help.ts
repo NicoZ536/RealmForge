@@ -41,7 +41,7 @@ export const HELP: readonly HelpTopic[] = [
   ] },
   { id: 'world', icon: 'nav:map', title: 'Die weite Welt', lines: [
     'Ab dem Mittelalter erkundest du fremde Regionen. Erschlossene Regionen liefern seltene Waren und Boni.',
-    'Nachbarreiche wollen Geschenke, Verträge und manchmal Tribut. Truppen aus der Kaserne schützen dich vor Überfällen und ziehen auf Expedition.',
+    'Nachbarreiche wollen Geschenke, Verträge und manchmal Tribut. Truppen aus der Kaserne schützen dich vor Überfällen und gehen auf Feldzug.',
   ] },
   { id: 'ages', icon: 'ui:crown', title: 'Zeitalter und Dynastien', lines: [
     'Tippe oben auf die Krone: Dort siehst du, was zum nächsten Zeitalter fehlt.',

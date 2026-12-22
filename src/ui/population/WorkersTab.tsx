@@ -69,7 +69,7 @@ export function WorkersTab({ state }: { state: GameState }) {
     return (
       <div className={s.nobody}>
         <div>{(['citizen', 'citizen2', 'child'] as const).slice(0, Math.max(1, free)).map((kind) => <Figure key={kind} kind={kind} scale={3} />)}</div>
-        <p>Noch gibt es keinen Arbeitsplatz. Baue ein Holzfällerlager oder eine Farm, dann {free === 1 ? 'hat dein Bürger' : `haben deine ${people(free)}`} etwas zu tun.</p>
+        <p>Noch gibt es keinen Arbeitsplatz. Baue ein Holzfällerlager oder eine Farm, dann {free === 1 ? 'hat dein Bewohner' : `haben deine ${people(free)}`} etwas zu tun.</p>
         <Button variant="primary" icon="ui:hammer" onClick={() => openSheet('build', { category: 'production' })}>Betrieb bauen</Button>
       </div>
     );
@@ -86,12 +86,12 @@ export function WorkersTab({ state }: { state: GameState }) {
           <ProgressBar value={slots > 0 ? staffed / slots : 0} thin tone={open === 0 ? 'green' : 'gold'} />
         </div>
         <ActionButton variant="primary" icon="ui:population" onClick={distribute}
-          blocker={free === 0 ? 'Alle Bürger haben Arbeit' : open === 0 ? 'Keine offene Stelle: Baue oder erweitere Betriebe' : null}>
+          blocker={free === 0 ? 'Alle Bewohner haben Arbeit' : open === 0 ? 'Keine offene Stelle: Baue oder erweitere Betriebe' : null}>
           {free > 0 && open > 0 ? `${people(Math.min(free, open))} einteilen` : 'Freie einteilen'}
         </ActionButton>
         <div className={s.auto}>
           <Icon name={autoLocked ? 'ui:lock' : 'prof:steward'} size={36} />
-          <span><b>Vögte teilen selbst ein</b><small>{autoLocked ? 'Erforsche „Vogtei“, dann besetzen Vögte freie Stellen für dich.' : auto ? 'Freie Bürger erhalten alle 10 Sekunden Arbeit.' : 'Du teilst deine Bürger von Hand ein.'}</small></span>
+          <span><b>Vögte teilen selbst ein</b><small>{autoLocked ? 'Erforsche „Vogtei“, dann besetzen Vögte freie Stellen für dich.' : auto ? 'Freie Bewohner erhalten alle 10 Sekunden Arbeit.' : 'Du teilst deine Bewohner von Hand ein.'}</small></span>
           {autoLocked
             ? <Button small onClick={() => goto('research')}>Forschung</Button>
             : <Toggle checked={auto} label="Automatische Zuteilung" onChange={(on) => act((st) => setAutoAssign(st, on), { sound: 'tap' })} />}

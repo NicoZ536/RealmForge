@@ -57,7 +57,7 @@ export function computeRates(state: GameState): Rates {
     for (const [res, amount] of entries(batchOutputs(state, b, recipe))) add(res, amount * perMinute, name, b.uid);
     for (const [res, amount] of entries(batchInputs(state, b, recipe))) add(res, -amount * perMinute, name, b.uid);
   }
-  for (const [res, perMinute] of entries(diet(state))) add(res, -perMinute, 'Bevölkerung', null);
+  for (const [res, perMinute] of entries(diet(state))) add(res, -perMinute, 'Bewohner', null);
   for (const part of goldFlow(state).parts) add('gold', part.perMinute, part.label, null);
   add('food', -troopSupplyPerMinute(state), 'Truppen', null);
 

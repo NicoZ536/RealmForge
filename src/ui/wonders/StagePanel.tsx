@@ -77,7 +77,7 @@ export function StageCost({ state, id, index, payable }: { state: GameState; id:
 }
 
 /** Hinweis, wenn selbst ein volles Lager die Kosten nicht deckt. */
-export function StorageGaps({ state, cost }: { state: GameState; cost: Cost }) {
+function StorageGaps({ state, cost }: { state: GameState; cost: Cost }) {
   const gaps = storageGaps(state, cost);
   if (gaps.length === 0) return null;
   return (

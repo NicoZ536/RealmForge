@@ -7,13 +7,15 @@ import { gather, gatherPower } from '../../game/systems/gathering';
 import { hasMarket, priceInfo } from '../../game/systems/trade';
 import type { Cost, ResourceId } from '../../game/types';
 import { act, openScreen, openSheet, useGame } from '../../store';
-import { long, percent, short } from '../../utils/format';
+import { fine, long, percent } from '../../utils/format';
 import { analyse, fillState, forecast, forecastText, shopText } from '../economy/insight';
-import { Arrow, cx, Net, ResIcon, Sparkline } from '../economy/parts';
+import { Arrow, cx, Net, ResIcon, SPARK_MIN, Sparkline } from '../economy/parts';
 import { builtWith, consumers, flowLines, gatherFor, kingdomsWith, producers, routeLines, type FlowLine, type Way } from '../economy/resourceInfo';
 import { demandText, price } from '../economy/TradeTab';
 import css from '../economy/economy.module.css';
 import { Button, Icon, ProgressBar, Section, Sheet } from '../kit';
+import { RunningEffects } from '../kingdom/RunningEffects';
+import { runningOnResource } from '../kingdom/running';
 import type { SheetProps } from '../shell/SheetHost';
 
 const FEW = 4;
@@ -45,7 +47,7 @@ export function ResourceSheet({ res, onClose }: SheetProps<'resource'>) {
     <Sheet title={def.name} sub={`${CATEGORY_NAMES[def.category]} · ${RARITY_NAMES[def.rarity]}`} lead={<ResIcon res={res} size={48} />} onClose={onClose}
       footer={(hand || market) && (
         <div className={css.footButtons}>
-          {hand && <Button block variant={market ? 'default' : 'primary'} icon={`gather:${hand.id}`} disabled={fill.full} sub={fill.full ? 'Lager voll' : `+${short(gatherPower(state, hand.id))} je Tippen`}
+          {hand && <Button block variant={market ? 'default' : 'primary'} icon={`gather:${hand.id}`} disabled={fill.full} sub={fill.full ? 'Lager voll' : `+${fine(gatherPower(state, hand.id))} je Tippen`}
             onClick={() => act((s) => gather(s, hand.id), { save: false })}>{hand.verb}</Button>}
           {market && <Button block variant="gold" icon="ui:trade" onClick={() => openSheet('trade', { res, mode: stock < 1 ? 'buy' : 'sell' })}>Handeln</Button>}
         </div>
@@ -63,11 +65,13 @@ export function ResourceSheet({ res, onClose }: SheetProps<'resource'>) {
 
       {info && def.tradable && market && (
         <button type="button" className={css.priceRow} onClick={() => openSheet('trade', { res })}>
-          <Sparkline values={info.history} count={Math.min(18, info.history.length)} rows={12} />
+          {info.history.length >= SPARK_MIN && <Sparkline values={info.history} count={Math.min(18, info.history.length)} rows={12} />}
           <span><b>{price(info.sell)} Gold je Stück</b><span>{demandText(info.demand)}</span></span>
           <Icon name="ui:arrow-right" size={20} />
         </button>
       )}
+
+      <RunningEffects state={state} effects={runningOnResource(state, res)} />
 
       <Section title="Woher es kommt" icon="ui:plus" aside="pro Minute">
         {sources.length === 0 && routes.every((r) => r.perMinute <= 0) && idle.length === 0 && <p className={css.lead}>Gerade kommt nichts nach.</p>}

@@ -5,8 +5,9 @@
 import { SAVE_VERSION } from '../game/data/balance';
 import type { AgeIndex, GameState, Settings } from '../game/types';
 import { checksum } from './checksum';
-import { initDb, isPersistent, withStores, type StoreTx } from './db';
+import { initDb, isPersistent, keepInMemory, withStores, type StoreKey, type StoreName, type StoreTx } from './db';
 import { StorageError } from './errors';
+import { erase, jot, readNote } from './journal';
 import { migrate, type RawState } from './migrations';
 import { validateState } from './validate';
 
@@ -51,7 +52,44 @@ const metaOf = (state: GameState, savedAt: number): Omit<SlotMeta, 'slot'> => ({
   playtime: Math.round((state.lifetime.playtime ?? 0) + state.time), dynasty: state.prestige.count, savedAt,
 });
 
+/** Schreibt ohne vorheriges Lesen und schließt im selben Zug ab. */
+const putNow = (...entries: readonly (readonly [store: StoreName, key: StoreKey, value: unknown])[]): Promise<void> =>
+  withStores([...new Set(entries.map(([store]) => store))], 'readwrite', async (tx) => {
+    const written = entries.map((entry) => tx.put(...entry));
+    tx.commit();
+    await Promise.all(written);
+  });
+
 const intact = (p: Payload | undefined): p is Payload => !!p && typeof p.json === 'string' && checksum(p.json) === p.checksum;
+
+// ───────────────────────────── Eil-Stand ─────────────────────────────
+
+/** Beim Verlassen der Seite notierter Stand, bis er in der Datenbank steht. */
+interface UrgentNote { slot: SlotId; record: SlotRecord; payload: Payload }
+const NOTE = { realm: 'reich', settings: 'einstellungen' } as const;
+let urgentNote: { slot: SlotId; drop: () => void } | null = null;
+
+/** Der Platz hat einen neueren Inhalt oder ist gelöscht: Die Notiz `note` dazu ist überholt. */
+const settleNote = (slot: SlotId, note = urgentNote): void => { if (note?.slot === slot) note.drop(); };
+
+/**
+ * Holt einen Eil-Stand nach, dessen Schreibvorgang mit der Seite abgebrochen wurde. Nur mit Spielrecht aufrufen.
+ * Hat inzwischen ein anderer Tab den Platz übernommen, gilt dessen Stand.
+ */
+export async function recoverUrgent(): Promise<void> {
+  if (!isPersistent()) return;
+  const note = readNote(NOTE.realm) as UrgentNote | null;
+  if (!note) return;
+  if (SLOTS.includes(note.slot) && note.record?.meta && intact(note.payload)) {
+    await withStores(['slots', 'saves'], 'readwrite', async (tx) => {
+      const current = await tx.get<SlotRecord>('slots', note.slot);
+      if (current && current.writer !== note.record.writer) return;
+      await tx.put('saves', note.slot, note.payload);
+      await tx.put('slots', note.slot, note.record);
+    });
+  }
+  erase(NOTE.realm);
+}
 
 // ───────────────────────────── Sicherungen ─────────────────────────────
 
@@ -93,24 +131,29 @@ export interface SaveOptions {
   claim?: boolean;
   /** Vorherigen Inhalt mit diesem Anlass sichern (zusätzlich zur Zehn-Minuten-Regel). */
   backup?: BackupReason;
-  /** Beim Verlassen der Seite: sofort schreiben, ohne vorher zu lesen. */
+  /** Beim Verlassen der Seite: sofort schreiben, ohne vorher zu lesen, und bis zum Erfolg zusätzlich notieren. */
   urgent?: boolean;
 }
 
 /**
- * Schreibt einen Abzug. Fehler: 'conflict' (anderer Tab), 'quota' (Speicher voll, auch nach dem
- * Verwerfen automatischer Sicherungen), 'unavailable'.
+ * Schreibt einen Abzug. Fehler: 'conflict' (anderer Tab), 'missing' (Platz inzwischen gelöscht oder geräumt),
+ * 'quota' (Speicher voll, auch nach dem Verwerfen automatischer Sicherungen), 'unavailable'.
  */
 export async function saveSnapshot(slot: SlotId, snapshot: Snapshot, options: SaveOptions): Promise<SlotMeta> {
   const meta: SlotMeta = { slot, ...snapshot.meta };
   const record: SlotRecord = { meta, writer: options.writer };
   const payload: Payload = { json: snapshot.json, checksum: snapshot.checksum };
   if (options.urgent) {
-    await withStores(['slots', 'saves'], 'readwrite', async (tx) => { await Promise.all([tx.put('slots', slot, record), tx.put('saves', slot, payload)]); });
+    if (isPersistent()) urgentNote = { slot, drop: jot(NOTE.realm, { slot, record, payload } satisfies UrgentNote) };
+    const note = urgentNote;
+    await putNow(['slots', slot, record], ['saves', slot, payload]);
+    settleNote(slot, note);
     return meta;
   }
+  const older = urgentNote;
   const write = (withBackup: boolean) => withStores(['slots', 'saves', 'backups'], 'readwrite', async (tx) => {
     const current = await tx.get<SlotRecord>('slots', slot);
+    if (!options.claim && !current) throw new StorageError('missing', 'Der Platz dieses Reichs ist nicht mehr da.');
     if (!options.claim && current?.writer !== options.writer) {
       throw new StorageError('conflict', 'Dieses Reich wird inzwischen in einem anderen Fenster gespielt.');
     }
@@ -133,6 +176,7 @@ export async function saveSnapshot(slot: SlotId, snapshot: Snapshot, options: Sa
     if (!(error instanceof StorageError) || error.code !== 'quota' || options.backup) throw error;
     await write(false);
   }
+  settleNote(slot, older);
   return meta;
 }
 
@@ -196,7 +240,7 @@ export async function newestValidBackup(slot: SlotId): Promise<BackupInfo | null
 
 /** Setzt einen Platz auf eine Sicherung zurück; der bisherige Inhalt wird – falls unversehrt – selbst gesichert. */
 export async function restoreBackup(id: string, writer: string, now: number): Promise<SlotMeta> {
-  return withStores(['slots', 'saves', 'backups'], 'readwrite', async (tx) => {
+  const restored = await withStores(['slots', 'saves', 'backups'], 'readwrite', async (tx) => {
     const record = await tx.get<BackupRecord>('backups', id);
     if (!record || !intact(record)) throw new StorageError('corrupt', 'Diese Sicherung ist nicht mehr lesbar.');
     parseState(record.json);
@@ -208,14 +252,19 @@ export async function restoreBackup(id: string, writer: string, now: number): Pr
     await tx.put('slots', slot, { meta, writer } satisfies SlotRecord);
     return meta;
   });
+  settleNote(restored.slot);
+  return restored;
 }
 
 /** Löscht einen Platz samt aller Sicherungen endgültig. */
-export const deleteSlot = (slot: SlotId): Promise<void> => withStores(['slots', 'saves', 'backups'], 'readwrite', async (tx) => {
-  await tx.remove('slots', slot);
-  await tx.remove('saves', slot);
-  for (const backup of await backupsOf(tx, slot)) await tx.remove('backups', backup.id);
-});
+export async function deleteSlot(slot: SlotId): Promise<void> {
+  await withStores(['slots', 'saves', 'backups'], 'readwrite', async (tx) => {
+    await tx.remove('slots', slot);
+    await tx.remove('saves', slot);
+    for (const backup of await backupsOf(tx, slot)) await tx.remove('backups', backup.id);
+  });
+  settleNote(slot);
+}
 
 /** Unveränderter, geprüfter Text eines Platzes (für den Export aus dem Menü). */
 export async function readSlotJson(slot: SlotId): Promise<string> {
@@ -246,20 +295,23 @@ export function sanitizeSettings(raw: unknown, defaults: Settings = DEFAULT_SETT
   };
 }
 
+/** Eine Notiz vom letzten Verlassen ist neuer als die Datenbank; die nächste Änderung schreibt sie dort fest. */
 export const loadSettings = async (defaults: Settings = DEFAULT_SETTINGS): Promise<Settings> =>
-  sanitizeSettings(await withStores(['settings'], 'readonly', (tx) => tx.get('settings', 'app')), defaults);
-export const saveSettings = (settings: Settings): Promise<void> =>
-  withStores(['settings'], 'readwrite', (tx) => tx.put('settings', 'app', settings));
+  sanitizeSettings(readNote(NOTE.settings) ?? await withStores(['settings'], 'readonly', (tx) => tx.get('settings', 'app')), defaults);
+export async function saveSettings(settings: Settings): Promise<void> {
+  const drop = isPersistent() ? jot(NOTE.settings, settings) : null;
+  await putNow(['settings', 'app', settings]);
+  drop?.();
+}
 
 /** Kleine dauerhafte Merker, z. B. ob ein Hinweis schon weggetippt wurde. */
 export const loadFlag = (name: string): Promise<boolean> =>
   withStores(['settings'], 'readonly', async (tx) => (await tx.get('settings', `flag:${name}`)) === true);
-export const saveFlag = (name: string, value: boolean): Promise<void> =>
-  withStores(['settings'], 'readwrite', (tx) => tx.put('settings', `flag:${name}`, value));
+export const saveFlag = (name: string, value: boolean): Promise<void> => putNow(['settings', `flag:${name}`, value]);
 
 // ───────────────────────────── Dauerhaftigkeit ─────────────────────────────
 
-export { initDb, isPersistent };
+export { initDb, isPersistent, keepInMemory };
 
 /** Bittet den Browser, die Daten nicht eigenmächtig zu löschen. Rückgabe: zugesagt? */
 export async function requestPersistence(): Promise<boolean> {

@@ -124,6 +124,9 @@ export const ECONOMY = {
   /** Löhne und Unterhalt werden erst ab diesem Zeitalter fällig. */
   wagesFromAge: 1 as AgeIndex,
   historyMinutes: 60,
+  /** Kassenbuch: Sekunden je Seite und aufbewahrte Seiten (zusammen eine Stunde). */
+  bookPage: 300,
+  bookPages: 12,
 } as const;
 
 export const FESTIVAL = {

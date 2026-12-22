@@ -18,7 +18,7 @@ export function startText(def: PerkDef, rank: number): string | null {
   const parts = [
     ...entries(def.start.resources ?? {}).map(([res, amount]) => `${(amount * rank).toLocaleString('de-DE')} ${RESOURCE_MAP[res].name}`),
     ...(def.start.techs ?? []).slice(0, rank).map((id) => TECH_MAP[id]?.name ?? id),
-    ...(def.start.population ? [`${def.start.population * rank} Einwohner mehr`] : []),
+    ...(def.start.population ? [`${def.start.population * rank} Bewohner mehr`] : []),
   ];
   return `Start mit ${parts.join(', ')}`;
 }

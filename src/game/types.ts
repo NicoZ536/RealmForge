@@ -14,10 +14,10 @@ export type ResourceId =
   | 'iron_ore' | 'copper_ore' | 'silver_ore' | 'gold_ore' | 'coal' | 'sand' | 'hides'
   // Verarbeitet
   | 'planks' | 'bricks' | 'iron' | 'copper' | 'tools' | 'cloth' | 'flour' | 'bread'
-  | 'meat' | 'leather' | 'glass' | 'ale' | 'weapons' | 'books' | 'medicine'
+  | 'meat' | 'leather' | 'glass' | 'ale' | 'weapons' | 'books' | 'medicine' | 'brocade'
   // Selten
   | 'silver' | 'gems' | 'crystals' | 'marble' | 'gold_bars' | 'essence' | 'rare_herbs'
-  | 'artifacts' | 'jewelry';
+  | 'artifacts' | 'jewelry' | 'regalia';
 
 export type ResourceCategory = 'basic' | 'raw' | 'processed' | 'rare';
 export type Rarity = 'common' | 'uncommon' | 'rare' | 'epic' | 'legendary';
@@ -156,7 +156,7 @@ export type BuildingTypeId =
   | 'townhall' | 'castle' | 'library' | 'academy' | 'barracks' | 'embassy' | 'treasury'
   | 'chapel' | 'healer' | 'watchtower'
   // Spezial
-  | 'alchemylab' | 'magetower' | 'cathedral' | 'university' | 'observatory' | 'wonder'
+  | 'alchemylab' | 'magetower' | 'cathedral' | 'university' | 'observatory' | 'wonder' | 'courtworks'
   // Regional (werden in Regionen errichtet, nicht auf der Dorfkarte)
   | 'r_deepwood_lodge' | 'r_herb_glade' | 'r_iron_mine' | 'r_marble_quarry' | 'r_grand_farm' | 'r_vineyard'
   | 'r_harbor' | 'r_saltworks' | 'r_glass_kiln' | 'r_gem_mine' | 'r_excavation' | 'r_relic_vault'
@@ -274,6 +274,8 @@ export interface Building {
   progress: number; // 0..1
   /** Wahr, wenn die Eingänge des laufenden Durchlaufs bezahlt wurden. */
   running: boolean;
+  /** Tatsächlich entnommene Eingänge des laufenden Durchlaufs (für die Erstattung bei einem Warenwechsel). */
+  batchPaid?: Cost | null;
   /** Warteschlange; Eintrag 0 ist aktiv. Leer = Standardrezept `recipe` läuft unbegrenzt. */
   queue: ProductionOrder[];
   /** Simulationszeit, bis zu der „Anfeuern“ wirkt / Abklingzeit endet. */
@@ -352,6 +354,21 @@ export interface EconomyState {
   unpaid: number;
   /** Goldfluss der letzten vollen Simulationsminuten (neueste zuletzt, max. 60). */
   goldHistory: number[];
+  /** Kassenbuch der letzten Stunde, neueste Seite zuletzt. */
+  goldBook: GoldPage[];
+}
+
+/** Anlass einer Goldbuchung. Die ersten fünf sind die laufenden Posten aus systems/economy. */
+export type GoldReason =
+  | 'taxes' | 'buildings' | 'wages' | 'upkeep' | 'military'
+  | 'trade' | 'route' | 'contract' | 'gather' | 'reward' | 'event' | 'raid'
+  | 'build' | 'research' | 'region' | 'diplomacy' | 'people' | 'tools' | 'realm' | 'wonder' | 'other';
+
+export interface GoldPage {
+  /** Laufende Nummer der Seite: Sim-Zeit / ECONOMY.bookPage. */
+  at: number;
+  income: Partial<Record<GoldReason, number>>;
+  expense: Partial<Record<GoldReason, number>>;
 }
 
 // ───────────────────────────── Handel ─────────────────────────────
@@ -737,6 +754,8 @@ export interface GatherDef {
 
 export interface GatherState {
   tools: Record<GatherId, number>;
+  /** Noch nicht gutgeschriebene Bruchteile je Sammelart, 0..1. */
+  rest: Partial<Record<GatherId, number>>;
   /** Eifer 0..100; voll → Fleißrausch. */
   zeal: number;
   rushUntil: number;

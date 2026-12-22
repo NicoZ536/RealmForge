@@ -3,7 +3,7 @@ import { BUILDING_MAP } from '../data/buildings';
 import { PROFESSION_MAP } from '../data/professions';
 import type { ActionResult, GameState, TaxLevel } from '../types';
 import { derived, mod } from '../engine/derived';
-import { count, drain, gain } from '../engine/resources';
+import { bookGold, count, drain, gain } from '../engine/resources';
 import { militaryUpkeepPerMinute } from './military';
 
 export interface GoldFlow {
@@ -48,13 +48,15 @@ export function tickEconomy(state: GameState, dt: number): void {
   const income = (flow.income * dt) / 60;
   const due = (flow.expenses * dt) / 60;
   // Einnahmen und Ausgaben werden saldiert, damit volle Schatzkammern die Löhne nicht verfälschen.
-  let paid = 1;
+  let paid = 1, received = 1;
   if (income >= due) {
-    gain(state, 'gold', income - due);
+    // Was bei voller Schatzkammer verfällt, gilt nicht als eingenommen.
+    if (income > 0) received = (due + gain(state, 'gold', income - due, null)) / income;
   } else {
     const gap = due - income;
-    paid = due > 0 ? (income + drain(state, 'gold', gap)) / due : 1;
+    paid = due > 0 ? (income + drain(state, 'gold', gap, null)) / due : 1;
   }
+  for (const p of flow.parts) bookGold(state, p.id, ((p.perMinute * dt) / 60) * (p.perMinute > 0 ? received : paid));
   count(state, 'taxes', ((flow.parts[0]?.perMinute ?? 0) * dt) / 60);
   state.economy.unpaid += (1 - paid - state.economy.unpaid) * Math.min(1, dt / 45);
   if (state.economy.unpaid < 1e-4) state.economy.unpaid = 0;

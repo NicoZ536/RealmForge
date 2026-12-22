@@ -5,7 +5,7 @@ import { entries } from '../../game/engine/resources';
 import type { ClaimedReward } from '../../game/systems/quests';
 import { Particles, type BurstKind } from '../../gfx/particles';
 import { short } from '../../utils/format';
-import { Icon } from '../kit';
+import { calm, Icon } from '../kit';
 import s from './celebration.module.css';
 
 /** Ein Partikelpixel misst so viele CSS-Pixel. */
@@ -16,8 +16,6 @@ const HALF = 118;
 
 interface Popup { id: number; x: number; y: number; stamp: string | null; gains: { icon: string; text: string }[] }
 export interface CelebrateOptions { stamp?: string; reward?: ClaimedReward; /** Freie Zeilen, z. B. Boni. */ gains?: { icon: string; text: string }[]; bursts?: readonly BurstKind[] }
-
-const isCalm = () => document.documentElement.classList.contains('reduced-motion') || matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const rewardLines = (reward: ClaimedReward): Popup['gains'] => [
   ...entries(reward.resources).filter(([, n]) => n >= 1).map(([res, n]) => ({ icon: `res:${res}`, text: `+${short(n)} ${RESOURCE_MAP[res].name}` })),
@@ -78,7 +76,7 @@ export function useCelebration(): { layer: ReactNode; celebrate: (from: DOMRect,
       setPopups((list) => list.filter((p) => p.id !== popup.id));
     }, SHOWN_MS);
     timers.current.add(timer);
-    if (isCalm()) return;
+    if (calm()) return;
     particles.current ??= new Particles();
     for (const kind of bursts) particles.current.burst(kind, x / ZOOM, y / ZOOM + 6, 8);
     animate();

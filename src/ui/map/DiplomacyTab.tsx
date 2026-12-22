@@ -9,6 +9,7 @@ import { ActionButton, Icon, Illustration, Pill, Section } from '../kit';
 import { SceneArt } from './art';
 import { ConflictPanel, MissionProgress, RelationMeter } from './diplomacy-parts';
 import { Leaf, NeedList } from './parts';
+import { bandTone } from './queries';
 import css from './map.module.css';
 
 export function DiplomacyTab({ state }: { state: GameState }) {
@@ -62,7 +63,7 @@ function Closed({ state }: { state: GameState }) {
 function Court({ id, state }: { id: KingdomId; state: GameState }) {
   const def = KINGDOM_MAP[id], k = state.kingdoms[id];
   return (
-    <button type="button" className={css.court} style={{ '--crest': def.crest.bg } as React.CSSProperties} onClick={() => openSheet('kingdom', { kingdom: id })} aria-label={`${def.name}, ${def.ruler}`}>
+    <button type="button" className={css.court} style={{ '--crest': bandTone(def.crest.bg) } as React.CSSProperties} onClick={() => openSheet('kingdom', { kingdom: id })} aria-label={`${def.name}, ${def.ruler}`}>
       <SceneArt scene={`court:${id}`} className={css.courtArt} />
       <span className={css.courtName}><Icon name={`crest:${id}`} size={48} /><span><b>{def.name}</b>{def.ruler}</span></span>
       <span className={css.courtBody}>

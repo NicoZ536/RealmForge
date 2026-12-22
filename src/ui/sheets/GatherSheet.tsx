@@ -8,7 +8,7 @@ import { canAfford, freeSpace, missingText } from '../../game/engine/resources';
 import { critChance, critPower, gather, gatherPower, isRushing, toolCost, upgradeTool } from '../../game/systems/gathering';
 import type { GatherId } from '../../game/types';
 import { act, toast, useGame } from '../../store';
-import { duration, percent, short } from '../../utils/format';
+import { duration, fine, percent, short } from '../../utils/format';
 import { ActionButton, CostList, Icon, Pill, Section, Sheet } from '../kit';
 import { kick } from '../kingdom/stage';
 import { useRawTouch } from '../kingdom/useRawTouch';
@@ -64,8 +64,8 @@ export function GatherSheet({ id, onClose }: SheetProps<'gather'>) {
               </button>
               <div className={css.about}>
                 <h3>{g.tool}<Pill tone={master ? 'gold' : 'dark'}>Stufe {level}</Pill></h3>
-                <p className={css.yield}><Icon name={`res:${g.resource}`} size={24} title={name} /><b>{short(gatherPower(state, g.id))}</b>
-                  {!master && <><Icon name="ui:arrow-right" size={16} /><b data-next>{short(gatherPower(state, g.id, level + 1))}</b></>}<span>je Griff</span></p>
+                <p className={css.yield}><Icon name={`res:${g.resource}`} size={24} title={name} /><b>{fine(gatherPower(state, g.id))}</b>
+                  {!master && <><Icon name="ui:arrow-right" size={16} /><b data-next>{fine(gatherPower(state, g.id, level + 1))}</b></>}<span>je Griff</span></p>
                 {!master && <CostList cost={cost} have={state.resources} />}
               </div>
               {master ? <p className={css.master}><Icon name="ui:crown" size={20} />Meisterwerkzeug</p>

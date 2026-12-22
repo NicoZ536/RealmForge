@@ -163,3 +163,27 @@ export const OUTPOST_STEP = REGION.outpostBonus;
 
 /** Stufe der besten fertigen Kaserne; 0 = keine. */
 export const barracksLevel = (state: GameState): number => state.buildings.reduce((top, b) => (b.type === 'barracks' ? Math.max(top, b.level) : top), 0);
+
+// ───────────────────────────── Wappenfarben ─────────────────────────────
+
+const channels = (hex: string): number[] => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+const luminance = (rgb: readonly number[]): number => {
+  const [r, g, b] = rgb.map((v) => (v / 255 <= 0.03928 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4)) as [number, number, number];
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+/** Kontrastverhältnis zweier Farben (#rrggbb) nach WCAG. */
+export function contrast(a: string, b: string): number {
+  const x = luminance(channels(a)), y = luminance(channels(b));
+  return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+}
+/** Hinweisfarbe auf Wappenbändern (.labelAlert); die dunkelste Schrift dort. */
+export const BAND_INK = '#ffe0a0';
+/** Wappenfarbe als Schriftband: so weit abgedunkelt, dass helle Schrift darauf gut lesbar ist. */
+export function bandTone(crest: string): string {
+  let rgb = channels(crest), tone = crest;
+  while (contrast(tone, BAND_INK) < 4.5) {
+    rgb = rgb.map((v) => v * 0.97);
+    tone = `#${rgb.map((v) => Math.round(v).toString(16).padStart(2, '0')).join('')}`;
+  }
+  return tone;
+}

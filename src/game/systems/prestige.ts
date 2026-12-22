@@ -1,5 +1,5 @@
 import { PRESTIGE } from '../data/balance-prestige';
-import { HERITAGE_MAP, HERITAGES, PERK_MAP } from '../data/prestige';
+import { HERITAGE_MAP, HERITAGES, PERK_MAP, PERKS } from '../data/prestige';
 import { RESOURCE_MAP } from '../data/resources';
 import { TECH_MAP } from '../data/techs';
 import type { ActionResult, GameState, HeritageDef, PerkDef, ResourceId } from '../types';
@@ -11,6 +11,7 @@ import { hashString, randomFrom } from '../engine/rng';
 import { emit } from '../engine/signals';
 import { createGame } from '../engine/state';
 import { QUIET_COUNTER } from './diplomacy';
+import { refreshRecipes } from './buildings';
 
 const fail = (error: string): { ok: false; error: string } => ({ ok: false, error });
 
@@ -44,7 +45,7 @@ export function prestigePreview(state: GameState): PrestigePreview {
     { label: 'Königreichslevel', points: curve(state.level, PRESTIGE.level) },
     { label: 'Forschung', points: curve(state.research.done.length, PRESTIGE.techs) },
     { label: 'Erschlossene Regionen', points: curve(getMetric(state, 'region.claimed'), PRESTIGE.regions) },
-    { label: 'Einwohner', points: curve(state.population.total, PRESTIGE.population) },
+    { label: 'Bewohner', points: curve(state.population.total, PRESTIGE.population) },
     { label: 'Hergestellte Waren', points: PRESTIGE.produced.factor * Math.log10(1 + producedValue(state) / PRESTIGE.produced.base) },
     { label: 'Weltwunder', points: curve(getMetric(state, 'wonder.stages'), PRESTIGE.wonders) },
     { label: 'Ruhmesprojekte', points: curve(state.gloryLevel, PRESTIGE.glory) },
@@ -137,12 +138,13 @@ export function foundDynasty(state: GameState, options: DynastyOptions): ActionR
 /** Startvorteil genau eines Rangs. */
 function applyStart(state: GameState, def: PerkDef, rank: number): void {
   if (!def.start) return;
-  for (const [res, amount] of entries(def.start.resources ?? {})) gain(state, res, amount);
+  for (const [res, amount] of entries(def.start.resources ?? {})) gain(state, res, amount, 'reward');
   const tech = def.start.techs?.[rank - 1];
   if (tech && TECH_MAP[tech] && !state.research.done.includes(tech)) {
     state.research.done.push(tech);
     state.research.queue = state.research.queue.filter((q) => q.tech !== tech);
     touch(state);
+    refreshRecipes(state);
   }
   if (def.start.population) {
     const room = Math.max(0, derived(state).popCap - state.population.total);
@@ -155,6 +157,9 @@ function applyStart(state: GameState, def: PerkDef, rank: number): void {
 export const perkRank = (state: GameState, id: string): number => state.prestige.perks[id] ?? 0;
 /** Kosten des nächsten Rangs in Vermächtnispunkten. */
 export const perkCost = (def: PerkDef, rank: number): number => Math.ceil(def.cost * def.costGrowth ** rank - 1e-9);
+
+/** So viele Vermächtnisse lassen sich mit den vorhandenen Punkten sofort erwerben. */
+export const buyablePerks = (state: GameState): number => PERKS.filter((p) => perkBlocker(state, p.id) === null).length;
 
 export function perkBlocker(state: GameState, id: string): string | null {
   const def = PERK_MAP[id];

@@ -22,7 +22,7 @@ export interface ActOptions {
  */
 export function act<T>(action: (state: GameState) => ActionResult<T>, options: ActOptions = {}): ActionResult<T> {
   const reject = (error: string): ActionResult<T> => {
-    if (!options.silent) toast(error, { tone: 'bad', icon: 'ui:warning', sound: 'error', duration: 2600 });
+    if (!options.silent) toast(error, { tone: 'bad', icon: 'ui:warning', sound: 'error', duration: 2600, urgent: true });
     return { ok: false, error };
   };
   const state = game.peek();
@@ -52,7 +52,7 @@ export function beginBuild(type: BuildingTypeId, near: { x: number; y: number } 
   const blocker = buildBlocker(state, type);
   const spot = blocker ? null : findSpot(state, type, Math.round(near.x), Math.round(near.y));
   if (!spot) {
-    toast(blocker ?? 'Dafür ist nirgends mehr Platz', { tone: 'bad', icon: 'ui:warning', sound: 'error' });
+    toast(blocker ?? 'Dafür ist nirgends mehr Platz', { tone: 'bad', icon: 'ui:warning', sound: 'error', urgent: true });
     return false;
   }
   startPlacement({ mode: 'new', type, ...spot, rot: 0 });

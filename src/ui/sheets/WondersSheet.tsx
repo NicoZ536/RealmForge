@@ -12,7 +12,7 @@ import { useCelebration, type CelebrateOptions } from '../quests/Celebration';
 import { ROMAN } from '../quests/logic';
 import { runJump } from '../quests/QuestParts';
 import type { SheetProps } from '../shell/SheetHost';
-import { Conditions, StageCost, StageDetails, StageStrip, StorageGaps } from '../wonders/StagePanel';
+import { Conditions, StageCost, StageDetails, StageStrip } from '../wonders/StagePanel';
 import { WonderScene } from '../wonders/WonderScene';
 import { conditionJump, defaultWonder, siteConditions, siteUnderConstruction, wonderConditions, wonderEffects } from '../wonders/logic';
 import s from '../wonders/wonders.module.css';
@@ -130,7 +130,6 @@ function SitePanel({ state }: { state: GameState }) {
           </div>
           {open && (
             <>
-              <StorageGaps state={state} cost={cost} />
               <ActionButton variant="primary" icon="ui:hammer" blocker={buildBlocker(state, 'wonder')} onClick={() => beginBuild('wonder')}>Bauplatz wählen</ActionButton>
             </>
           )}
@@ -166,7 +165,6 @@ function Glory({ state, celebrate }: { state: GameState; celebrate: Celebrate })
         <>
           <p className={s.label}>Nächstes Projekt</p>
           <CostList cost={cost} have={state.resources} size={24} />
-          <StorageGaps state={state} cost={cost} />
           <ActionButton variant="gold" icon="ui:star" blocker={gloryBlocker(state)} onClick={(e) => build(e.currentTarget)}>Projekt {level + 1} vollenden</ActionButton>
         </>
       )}

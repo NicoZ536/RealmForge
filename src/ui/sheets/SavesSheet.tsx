@@ -27,7 +27,7 @@ export function SavesSheet({ slot: wanted, onClose }: SheetProps<'saves'>) {
   return (
     <Sheet title="Spielstände" sub={persistent ? 'Dein Reich sichert sich beim Spielen von selbst' : undefined} onClose={onClose}
       footer={<Button block icon="ui:import" data-testid="open-import" onClick={() => setImporting({ slot: null })}>Spielstand einspielen</Button>}>
-      {!persistent && <p className={styles.warn}><Icon name="ui:warning" size={24} /><span>Dieser Browser speichert nichts dauerhaft. Exportiere dein Reich, bevor du die Seite schließt.</span></p>}
+      {!persistent && <p className={styles.warn}><Icon name="ui:warning" size={24} /><span>Hier wird nichts dauerhaft gespeichert. Exportiere dein Reich, bevor du die Seite schließt.</span></p>}
       {problem && playing !== null && <p className={styles.warn} role="alert"><Icon name="ui:warning" size={24} /><span>{problem}</span></p>}
       {SLOTS.map((slot) => {
         const meta = slots.find((s) => s.slot === slot);
@@ -55,7 +55,7 @@ function Filled({ meta, current, open, onToggle }: { meta: SlotMeta; current: bo
         <>
           <p className={styles.facts}>
             <Pill icon="ui:crown">{meta.rulerName}</Pill>
-            <Pill icon="ui:population">{short(meta.population)} Einwohner</Pill>
+            <Pill icon="ui:population">{short(meta.population)} Bewohner</Pill>
             <Pill icon="ui:time">{playtime(meta.playtime)}</Pill>
             {meta.dynasty > 0 && <Pill icon="ui:legacy" tone="gold">{meta.dynasty + 1}. Dynastie</Pill>}
           </p>

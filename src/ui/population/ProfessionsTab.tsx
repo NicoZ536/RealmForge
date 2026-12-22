@@ -14,6 +14,9 @@ import { points } from './LeverList';
 import { EMPLOYERS, ageName, professionBonus, trainingBlocker, trainingPreview, wagePerWorker } from './insight';
 import s from './population.module.css';
 
+/** Trennstellen für schmale Anzeigen; auf breiteren steht der Name in einer Zeile. */
+const BREAKS: Partial<Record<ProfessionId, string>> = { miner: 'Berg\u00ADarbeiter', craftsman: 'Hand\u00ADwerker' };
+
 /** Halle der Zünfte: zehn Berufe auf Regalböden, darunter die Urkunde des gewählten. */
 export function ProfessionsTab({ state }: { state: GameState }) {
   const [chosen, setChosen] = useState<ProfessionId>('woodcutter');
@@ -28,7 +31,7 @@ export function ProfessionsTab({ state }: { state: GameState }) {
             <button key={p.id} type="button" role="radio" aria-checked={p.id === chosen} className={s.niche} data-locked={locked} onClick={() => setChosen(p.id)}
               aria-label={locked ? `${p.plural}, gesperrt bis ${ageName(p.age)}` : `${p.plural}: ${staff[p.id].assigned} von ${staff[p.id].slots} Stellen, Ausbildung ${level}`}>
               <Figure kind={p.id} scale={2} ghost={locked} />
-              <span className={s.nicheName}>{p.plural}</span>
+              <span className={s.nicheName}>{BREAKS[p.id] ?? p.plural}</span>
               {locked ? <Icon name="ui:lock" size={16} /> : <span className={s.nicheCount}>{staff[p.id].assigned}{level > 0 && <i>{level}</i>}</span>}
             </button>
           );

@@ -53,7 +53,7 @@ export function createGame(options: NewGameOptions): GameState {
       total: START.population, growthProgress: 0, happiness: START.happiness, foodSupply: 1, waterSupply: 1, autoAssign: false,
       training: record(PROFESSION_IDS, () => 0),
     },
-    economy: { tax: 2, unpaid: 0, goldHistory: [] },
+    economy: { tax: 2, unpaid: 0, goldHistory: [], goldBook: [] },
     research: { done: [], queue: [] },
     trade: initialTrade(),
     regions: record(REGION_IDS, (id) => ({
@@ -64,7 +64,7 @@ export function createGame(options: NewGameOptions): GameState {
     effects: [],
     kingdoms: record(KINGDOM_IDS, () => ({ discovered: false, relation: 0, treaty: false, alliance: false, giftReadyAt: 0, mission: null, conflict: null })),
     military: initialMilitary(),
-    gather: { tools: record(GATHER_IDS, () => 0), zeal: 0, rushUntil: 0 },
+    gather: { tools: record(GATHER_IDS, () => 0), rest: {}, zeal: 0, rushUntil: 0 },
     wonders: record(WONDER_IDS, () => ({ stage: 0, buildLeft: 0 })),
     gloryLevel: 0,
     festivalReadyAt: 0,

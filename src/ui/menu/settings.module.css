@@ -22,3 +22,4 @@
 .topic ul { display: grid; gap: 8px; padding: 10px 12px 14px; font-size: 17px; }
 .topic li { position: relative; padding-left: 16px; }
 .topic li::before { content: ''; position: absolute; left: 2px; top: 8px; width: 6px; height: 6px; background: var(--wood-light); }
+.fleeting { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; padding: 8px 10px; background: #f6d3b8; color: #6d2118; font-weight: 700; line-height: 1.25; }

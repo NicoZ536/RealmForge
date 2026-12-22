@@ -10,8 +10,8 @@ export const RESOURCES: readonly ResourceDef[] = [
   r('gold', 'Gold', 'basic', 'common', 0, 1, 1, 'Die Münze des Reiches. Fließt aus Steuern, Handel und Aufträgen.', ['Bauvorhaben', 'Löhne', 'Forschung', 'Diplomatie'], false),
   r('wood', 'Holz', 'basic', 'common', 0, 1, 1, 'Frisch geschlagenes Rundholz aus den Wäldern des Tals.', ['Bauvorhaben']),
   r('stone', 'Stein', 'basic', 'common', 0, 1.5, 1, 'Grob behauener Bruchstein für Mauern und Fundamente.', ['Bauvorhaben']),
-  r('food', 'Nahrung', 'basic', 'common', 0, 1, 1.2, 'Gemüse, Fisch und Wild. Jeder Bewohner isst täglich davon.', ['Versorgung der Bevölkerung', 'Expeditionen']),
-  r('water', 'Wasser', 'basic', 'common', 0, 0.5, 1.2, 'Klares Brunnenwasser für Mensch, Vieh und Handwerk.', ['Versorgung der Bevölkerung']),
+  r('food', 'Nahrung', 'basic', 'common', 0, 1, 1.2, 'Gemüse, Fisch und Wild. Jeder Bewohner isst täglich davon.', ['Versorgung des Volkes', 'Feldzüge']),
+  r('water', 'Wasser', 'basic', 'common', 0, 0.5, 1.2, 'Klares Brunnenwasser für Mensch, Vieh und Handwerk.', ['Versorgung des Volkes']),
   r('grain', 'Getreide', 'basic', 'common', 1, 1, 1, 'Goldener Weizen, bereit für die Mühle.', ['Viehfutter']),
   r('clay', 'Lehm', 'basic', 'common', 0, 1.5, 1, 'Schwerer, formbarer Lehm vom Flussufer.', ['Bauvorhaben']),
   r('fiber', 'Fasern', 'basic', 'common', 1, 1.5, 1, 'Flachs und Hanf, geröstet und gehechelt.', ['Textilien']),
@@ -38,7 +38,8 @@ export const RESOURCES: readonly ResourceDef[] = [
   r('glass', 'Glas', 'processed', 'uncommon', 3, 16, 0.6, 'Klares Fensterglas aus Sand und Kohlenglut.', ['Bauvorhaben', 'Instrumente']),
   r('weapons', 'Waffen', 'processed', 'uncommon', 3, 75, 0.4, 'Schwerter, Speere und Bögen für die Garnison.', ['Truppen', 'Ausrüstung']),
   r('books', 'Bücher', 'processed', 'rare', 3, 60, 0.4, 'Handgeschriebene Folianten voller Wissen.', ['Forschung']),
-  r('medicine', 'Heiltränke', 'processed', 'rare', 3, 50, 0.4, 'Kräuterauszüge gegen Fieber und Wunden.', ['Expeditionen', 'Ereignisse']),
+  r('medicine', 'Heiltränke', 'processed', 'rare', 3, 50, 0.4, 'Kräuterauszüge gegen Fieber und Wunden.', ['Feldzüge', 'Ereignisse']),
+  r('brocade', 'Goldbrokat', 'processed', 'epic', 6, 160, 0.4, 'Tuch aus Gold und Geduld. Ein Umhang wiegt so viel wie ein Kalb.', ['Residenzen', 'Luxushandel']),
   // Selten
   r('marble', 'Marmor', 'rare', 'rare', 3, 42, 1, 'Weiß geäderter Marmor aus dem Gebirge.', ['Prachtbauten']),
   r('silver', 'Silber', 'rare', 'rare', 4, 65, 0.8, 'Barren aus reinem Silber.', ['Schmuck', 'Prachtbauten']),
@@ -49,6 +50,7 @@ export const RESOURCES: readonly ResourceDef[] = [
   r('crystals', 'Kristalle', 'rare', 'epic', 5, 220, 0.5, 'Sie summen leise, wenn man das Ohr anlegt.', ['Magie', 'Weltwunder']),
   r('essence', 'Magische Essenzen', 'rare', 'legendary', 5, 360, 0.4, 'Verdichtetes Licht aus dem Magischen Hochland.', ['Magie', 'Weltwunder']),
   r('artifacts', 'Antike Artefakte', 'rare', 'legendary', 5, 600, 0.3, 'Zeugnisse eines vergessenen Reiches.', ['Forschung', 'Weltwunder']),
+  r('regalia', 'Reichsinsignien', 'rare', 'legendary', 6, 1500, 0.2, 'Krone, Zepter und Mantel. Wer sie sieht, senkt von selbst die Stimme.', ['Ruhmesprojekte', 'Luxushandel']),
 ];
 
 export const RESOURCE_MAP = Object.fromEntries(RESOURCES.map((d) => [d.id, d])) as Record<ResourceId, ResourceDef>;

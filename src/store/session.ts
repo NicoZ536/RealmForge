@@ -15,8 +15,8 @@ import { refreshChallenges } from '../game/systems/quests';
 import type { ActionResult, GameSignal, GameState } from '../game/types';
 import { toStorageError, type StorageError, type StorageErrorCode } from '../services/errors';
 import {
-  backupSnapshot, deleteSlot as removeSlot, initDb, listBackups, listSlots, loadSlot, newestValidBackup, parseState, readSlotJson,
-  requestPersistence, restoreBackup as restoreStored, saveSnapshot, SLOTS, takeSnapshot, type BackupInfo, type SaveOptions, type SlotId, type SlotMeta,
+  backupSnapshot, deleteSlot as removeSlot, initDb, keepInMemory, listBackups, listSlots, loadSlot, newestValidBackup, parseState, readSlotJson,
+  recoverUrgent, requestPersistence, restoreBackup as restoreStored, saveSnapshot, SLOTS, takeSnapshot, type BackupInfo, type SaveOptions, type SlotId, type SlotMeta,
 } from '../services/storage';
 import { decodeSave, encodeSave, exportFileName, type ExportFile } from '../services/transfer';
 import { dayKey, weekKey } from './calendar';
@@ -25,7 +25,7 @@ import { createTabLock } from './lock';
 import { createStore, useStore } from './observable';
 import { captureBefore, compileReport, runSlice, SLICE_MS } from './offline';
 import { createSaver } from './saver';
-import { initSettings } from './settings';
+import { flushSettings, initSettings } from './settings';
 import { presentQuietly, presentSignal } from './signals';
 import { pushDialog, resetUi, toast } from './ui';
 
@@ -43,6 +43,11 @@ export interface SessionState {
   blocked: boolean;
   /** Falsch = nur Arbeitsspeicher (privater Modus): Warnung samt Export anbieten. */
   persistent: boolean;
+  /**
+   * Der Gerätespeicher antwortet nicht, vorhandene Reiche sind deshalb unbekannt: `session.retryStorage()`
+   * oder auf ausdrücklichen Wunsch `session.playWithoutStorage()`.
+   */
+  stuck: boolean;
   saveStatus: 'idle' | 'saving' | 'error';
   saveError: string | null;
   lastSavedAt: number | null;
@@ -51,7 +56,7 @@ export interface SessionState {
 }
 
 const store = createStore<SessionState>({
-  phase: 'boot', slot: null, slots: [], catchUp: null, blocked: false, persistent: true, saveStatus: 'idle', saveError: null, lastSavedAt: null, loadError: null,
+  phase: 'boot', slot: null, slots: [], catchUp: null, blocked: false, persistent: true, stuck: false, saveStatus: 'idle', saveError: null, lastSavedAt: null, loadError: null,
 });
 export const useSession = <S>(selector: (state: SessionState) => S): S => useStore(store, selector);
 
@@ -95,13 +100,16 @@ const saver = createSaver({
     }
   },
   failed: (error) => {
-    if (error.code === 'conflict') {
+    if (error.code === 'conflict' || error.code === 'missing') {
       stand(false);
       return;
     }
     if (store.get().saveStatus !== 'error' && store.get().saveError === null) toast(error.message, { tone: 'bad', icon: 'ui:warning', duration: 8000, sound: 'error' });
     store.set({ saveStatus: 'error', saveError: error.message });
   },
+  // Räumt der Browser mitten im Spiel die Websitedaten, lebt das Reich nur noch hier. Hat dagegen ein anderer
+  // Tab übernommen und den Platz gelöscht, ist dieser bereits angehalten und belebt nichts wieder.
+  mayReclaim: (slot) => !store.get().blocked && store.get().slot === slot,
 });
 
 const withSlot = (slots: readonly SlotMeta[], meta: SlotMeta): SlotMeta[] =>
@@ -150,7 +158,7 @@ export function recover(error: unknown): void {
   }
   // Nie dieselbe Zeit doppelt simulieren: Ein wiederkehrender Fehler soll die Schleife nicht festhalten.
   state.lastSeen = seen;
-  toast('Etwas ist schiefgelaufen', { tone: 'bad', icon: 'ui:warning', sound: 'error' });
+  toast('Etwas ist schiefgelaufen', { tone: 'bad', icon: 'ui:warning', sound: 'error', urgent: true });
 }
 
 /** Ein Schritt; Ausnahmen kosten höchstens diese eine Sekunde. */
@@ -255,7 +263,9 @@ function pause(): void {
   paused = true;
   if (timer) clearTimeout(timer);
   timer = null;
-  void write({ urgent: true });
+  // Steht noch aus, das überschriebene Reich zu sichern, geht das vor: Der Eilweg würde es ungesichert ersetzen.
+  void write({ urgent: !firstSave?.backup });
+  flushSettings();
 }
 
 function resume(): void {
@@ -335,29 +345,62 @@ const problem = (error: unknown): StorageError => {
   return known;
 };
 
+/** Grund, warum gerade kein Platz angerührt werden darf, oder null. */
+function whyBarred(): string | null {
+  const { blocked, stuck } = store.get();
+  if (stuck) return 'Der Gerätespeicher antwortet nicht';
+  return blocked ? 'Realmforge läuft bereits in einem anderen Fenster' : null;
+}
+
+/** Ein Eil-Stand, der sich nicht nachtragen lässt (Speicher voll), darf den Start nicht verhindern. */
+const recoverNote = (): Promise<void> => recoverUrgent().catch((error: unknown) => { problem(error); });
+
+/** Speicher öffnen, Einstellungen und Plätze lesen, Spielrecht holen → Phase „menu“. Rückgabe: antwortet der Speicher? */
+async function openStorage(): Promise<boolean> {
+  try {
+    const persistent = await initDb();
+    await initSettings();
+    // Eine nie beantwortete Sperranfrage darf den Start nicht verhindern; der Schreibschutz greift trotzdem.
+    const mine = await Promise.race([lock.acquire(), new Promise<boolean>((resolve) => { setTimeout(() => resolve(true), 3000); })]);
+    if (mine) await recoverNote();
+    store.set({ slots: await listSlots(), persistent, blocked: !mine, stuck: false, phase: 'menu' });
+    return true;
+  } catch (error) {
+    problem(error);
+    store.set({ stuck: true, phase: 'menu' });
+    return false;
+  }
+}
+
 let booting: Promise<void> | null = null;
 
 export const session = {
   getState: store.get,
   subscribe: store.subscribe,
 
-  /** Einmal beim Start: Speicher öffnen, Einstellungen und Plätze lesen, Spielrecht holen → Phase „menu“. */
+  /** Einmal beim Start → Phase „menu“, notfalls mit `stuck`. */
   boot(): Promise<void> {
     booting ??= (async () => {
       watchLifecycle();
-      const persistent = await initDb();
-      await initSettings();
-      // Eine nie beantwortete Sperranfrage darf den Start nicht verhindern; der Schreibschutz greift trotzdem.
-      const mine = await Promise.race([lock.acquire(), new Promise<boolean>((resolve) => { setTimeout(() => resolve(true), 3000); })]);
-      await refreshSlots();
-      store.set({ persistent, blocked: !mine, phase: 'menu' });
+      await openStorage();
     })();
     return booting;
   },
 
+  /** Fragt den Gerätespeicher erneut, nachdem er beim Start nicht geantwortet hat. Kann bis zu acht Sekunden dauern. */
+  retryStorage: (): Promise<boolean> => (store.get().stuck ? openStorage() : Promise.resolve(true)),
+
+  /** Spielt ohne den Gerätespeicher weiter; nichts überdauert das Schließen. */
+  async playWithoutStorage(): Promise<void> {
+    if (!store.get().stuck) return;
+    keepInMemory();
+    await openStorage();
+  },
+
   /** Neues Spiel; ein vorhandener Stand auf dem Platz wird vorher gesichert. Rückfrage ist Sache der Oberfläche. */
   async newGame(slot: SlotId, names: { kingdomName: string; rulerName: string }): Promise<ActionResult> {
-    if (store.get().blocked) return fail('Realmforge läuft bereits in einem anderen Fenster');
+    const barred = whyBarred();
+    if (barred) return fail(barred);
     if (names.kingdomName.trim().length > PRESTIGE.nameLength || names.rulerName.trim().length > PRESTIGE.nameLength) {
       return fail(`Namen dürfen höchstens ${PRESTIGE.nameLength} Zeichen lang sein`);
     }
@@ -368,7 +411,8 @@ export const session = {
 
   /** Lädt einen Platz. Bei Fehlern steht in `loadError` auch die beste Sicherung zum Wiederherstellen. */
   async loadGame(slot: SlotId): Promise<ActionResult> {
-    if (store.get().blocked) return fail('Realmforge läuft bereits in einem anderen Fenster');
+    const barred = whyBarred();
+    if (barred) return fail(barred);
     await session.exitToMenu();
     store.set({ phase: 'loading', loadError: null });
     try {
@@ -398,17 +442,19 @@ export const session = {
 
   /** Sichert, hält an und kehrt ins Menü zurück. */
   async exitToMenu(): Promise<void> {
-    if (game.peek()) {
-      if (store.get().phase === 'playing') await write();
-      stop();
-    }
+    const ran = game.peek() !== null;
+    if (store.get().phase === 'playing') await write();
+    if (ran) stop();
     await saver.idle();
+    // Hat der Browser während des Spiels Websitedaten geräumt, sind auch die übrigen Plätze leer.
+    if (ran) await refreshSlots();
     store.set({ loadError: null });
   },
 
   /** Löscht einen Platz samt Sicherungen; ein laufendes Spiel auf diesem Platz endet. */
   async deleteSlot(slot: SlotId): Promise<ActionResult> {
-    if (store.get().blocked) return fail('Realmforge läuft bereits in einem anderen Fenster');
+    const barred = whyBarred();
+    if (barred) return fail(barred);
     try {
       if (store.get().slot === slot) await session.exitToMenu();
       await removeSlot(slot);
@@ -424,7 +470,8 @@ export const session = {
 
   /** Spielt eine Sicherung auf ihren Platz zurück und lädt sie. Der bisherige Stand wird selbst gesichert. */
   async restoreBackup(backup: BackupInfo): Promise<ActionResult> {
-    if (store.get().blocked) return fail('Realmforge läuft bereits in einem anderen Fenster');
+    const barred = whyBarred();
+    if (barred) return fail(barred);
     try {
       await session.exitToMenu();
       await restoreStored(backup.id, tabId, now());
@@ -460,7 +507,8 @@ export const session = {
 
   /** Spielt einen Exporttext oder eine Datei auf einen Platz ein (vorhandener Stand wird gesichert). Startet das Spiel nicht. */
   async importSave(source: string | Blob, slot: SlotId): Promise<ActionResult<SlotMeta>> {
-    if (store.get().blocked) return fail('Realmforge läuft bereits in einem anderen Fenster');
+    const barred = whyBarred();
+    if (barred) return fail(barred);
     try {
       const { state } = await decodeSave(typeof source === 'string' ? source : await source.text());
       if (store.get().slot === slot) await session.exitToMenu();
@@ -502,6 +550,7 @@ export const session = {
   /** Übernimmt das Spielrecht vom anderen Tab (dieser sichert vorher). */
   async takeOver(): Promise<boolean> {
     if (!(await lock.acquire(true))) return false;
+    await recoverNote();
     await refreshSlots();
     store.set({ blocked: false, phase: 'menu', slot: null });
     return true;

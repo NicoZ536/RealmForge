@@ -20,9 +20,10 @@ import type { AgeIndex, BuildingTypeId, Cost, GameState } from '../../src/game/t
 
 const MINUTE = 60, HOUR = 3600;
 const copy = (state: GameState): GameState => structuredClone(state);
-const levels = (state: GameState): number => state.buildings.reduce((n, b) => n + b.level, 0);
+/** Vollendete Bauten und Ausbauten. Die Summe der Stufen taugt nicht als Maß: Beim Umbau alter Häuser sinkt sie vorübergehend. */
+const finished = (state: GameState): number => (state.counters['built'] ?? 0) + (state.counters['upgraded'] ?? 0);
 
-/** Bestände, Einwohner und Zufriedenheit müssen immer endlich und nicht negativ sein. */
+/** Bestände, Bewohner und Zufriedenheit müssen immer endlich und nicht negativ sein. */
 function expectSound(state: GameState): void {
   for (const id of RESOURCE_IDS) {
     expect(Number.isFinite(state.resources[id]) && state.resources[id] >= 0, `${id}: ${state.resources[id]}`).toBe(true);
@@ -167,9 +168,9 @@ describe('Keine Sackgassen', () => {
         expect(left.resources.gold, `${name}, Zeitalter ${age}`).toBeGreaterThan(0);
         expect(left.population.total).toBeGreaterThanOrEqual(Math.min(3, state.population.total));
         // … und danach geht es beim Spielen wieder aufwärts.
-        const before = levels(left);
+        const before = finished(left);
         const run = runBot({ profile: 'aktiv', seed: 5, until: 20 * MINUTE, state: left });
-        expect(levels(run.state), `${name}, Zeitalter ${age}`).toBeGreaterThan(before);
+        expect(finished(run.state), `${name}, Zeitalter ${age}`).toBeGreaterThan(before);
         expect(run.problems).toEqual([]);
         expectSound(run.state);
       }

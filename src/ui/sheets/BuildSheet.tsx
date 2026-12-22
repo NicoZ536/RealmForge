@@ -18,12 +18,12 @@ const ICONS: Record<Tab, string> = {
 /** Zuletzt gewählter Reiter: Wer mehrere Häuser baut, landet wieder dort. */
 let remembered: Tab | null = null;
 
-export function BuildSheet({ category, onClose }: SheetProps<'build'>) {
+export function BuildSheet({ category, type, onClose }: SheetProps<'build'>) {
   const state = useGame();
   const tips = advice(state, 4);
   const categories = openCategories(state);
   const isTab = (t: string | null | undefined): t is Tab => t === 'advice' ? tips.length > 0 : categories.includes(t as BuildingCategory);
-  const [chosen, setChosen] = useState<Tab | null>(isTab(category) ? category : null);
+  const [chosen, setChosen] = useState<Tab | null>(() => { const wish = type ? BUILDING_MAP[type].category : category; return isTab(wish) ? wish : null; });
   const tab: Tab = isTab(chosen) ? chosen : tips.length > 0 ? 'advice' : isTab(remembered) ? remembered : 'housing';
   const slots = derived(state).builderSlots;
   const busy = constructionQueue(state).length;
@@ -53,7 +53,7 @@ export function BuildSheet({ category, onClose }: SheetProps<'build'>) {
         ))}
         {tab === 'advice' && <p className={css.foot}>Alle Bauten findest du in den Reitern nebenan.</p>}
         {tab === 'regional' && <p className={css.foot}>Diese Bauten entstehen in erschlossenen Regionen, nicht im Dorf.</p>}
-        {shown?.entries.map((entry) => <BuildCard key={entry.def.id} entry={entry} />)}
+        {shown?.entries.map((entry) => <BuildCard key={entry.def.id} entry={entry} wanted={entry.def.id === type} />)}
         {shown !== null && shown.hidden > 0 && <p className={css.foot}>{shown.hidden === 1 ? 'Ein weiterer Bau folgt' : `${shown.hidden} weitere Bauten folgen`} in späteren Zeitaltern.</p>}
       </div>
     </Sheet>

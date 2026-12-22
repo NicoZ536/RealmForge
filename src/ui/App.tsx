@@ -1,6 +1,6 @@
-import { Component, lazy, Suspense, useEffect, type ErrorInfo, type ReactNode } from 'react';
+import { Component, lazy, Suspense, useEffect, useLayoutEffect, type ErrorInfo, type ReactNode } from 'react';
 import { audio, session, useSession, useSettings } from '../store';
-import { Button, Icon, ProgressBar } from './kit';
+import { Button, followMotion, Icon, ProgressBar } from './kit';
 import { MainMenu } from './menu/MainMenu';
 import { Toasts } from './shell/Toasts';
 
@@ -49,9 +49,8 @@ function Loading() {
 export function App() {
   const phase = useSession((s) => s.phase);
   const reducedMotion = useSettings((s) => s.reducedMotion);
-  useEffect(() => {
-    document.documentElement.classList.toggle('reduced-motion', reducedMotion);
-  }, [reducedMotion]);
+  // Vor den Effekten der Kinder, damit deren Zeichenflächen den Wunsch schon beim ersten Bild kennen.
+  useLayoutEffect(() => followMotion(reducedMotion), [reducedMotion]);
   useEffect(() => {
     if (phase === 'menu') audio.setScene({ mode: 'menu', age: 0, night: 0, population: 0 });
   }, [phase]);

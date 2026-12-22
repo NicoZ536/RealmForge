@@ -146,12 +146,13 @@ export function buildBlocker(state: GameState, type: BuildingTypeId): string | n
 }
 
 function createBuilding(state: GameState, type: BuildingTypeId, x: number, y: number, rot: Rotation, region: RegionId | null): Building {
-  const def = BUILDING_MAP[type];
-  return {
+  const b: Building = {
     uid: nextId(state), type, level: 0, x, y, rot, region, workers: 0, priority: 1, paused: false, status: 'constructing',
-    buildLeft: 0, buildTotal: 0, buildSeq: nextId(state), paid: null, recipe: def.recipes?.[0] ?? null, progress: 0, running: false,
+    buildLeft: 0, buildTotal: 0, buildSeq: nextId(state), paid: null, recipe: null, progress: 0, running: false,
     queue: [], cheerUntil: 0, cheerReadyAt: 0,
   };
+  b.recipe = availableRecipes(state, b)[0] ?? null;
+  return b;
 }
 
 export function placeBuilding(state: GameState, type: BuildingTypeId, x: number, y: number, rot: Rotation = 0): ActionResult<number> {
@@ -176,7 +177,7 @@ export function placeRegional(state: GameState, type: BuildingTypeId): ActionRes
 
 function startNew(state: GameState, b: Building): number {
   const cost = buildingCost(state, b.type, 1);
-  if (!spend(state, cost)) throw new Error('Kosten wurden vorab geprüft');
+  if (!spend(state, cost, 'build')) throw new Error('Kosten wurden vorab geprüft');
   const time = buildDuration(state, b.type, 1);
   b.paid = cost;
   b.buildLeft = b.buildTotal = time;
@@ -204,7 +205,7 @@ export function upgradeBuilding(state: GameState, uid: number): ActionResult {
   const blocker = upgradeBlocker(state, b);
   if (blocker) return fail(blocker);
   const cost = buildingCost(state, b.type, b.level + 1);
-  spend(state, cost);
+  spend(state, cost, 'build');
   b.paid = cost;
   b.buildSeq = nextId(state);
   b.buildLeft = b.buildTotal = Math.max(1, buildDuration(state, b.type, b.level + 1));
@@ -216,7 +217,7 @@ export function upgradeBuilding(state: GameState, uid: number): ActionResult {
 export function cancelConstruction(state: GameState, uid: number): ActionResult {
   const b = findBuilding(state, uid);
   if (!b || b.buildLeft <= 0) return fail('Hier wird nicht gebaut');
-  if (b.paid) gainAll(state, b.paid);
+  if (b.paid) gainAll(state, b.paid, 'build');
   b.paid = null;
   b.buildLeft = b.buildTotal = 0;
   if (b.level === 0) state.buildings = state.buildings.filter((o) => o.uid !== uid);
@@ -241,8 +242,8 @@ export function demolish(state: GameState, uid: number): ActionResult {
   if (b.type === 'wonder') return fail('Das Weltwunder kann nicht abgerissen werden');
   if (b.level === 0) return cancelConstruction(state, uid);
   // Laufendes Upgrade voll, fertige Stufen anteilig erstatten – erst danach sinkt ggf. die Kapazität.
-  if (b.paid) gainAll(state, b.paid);
-  gainAll(state, demolishRefund(state, b));
+  if (b.paid) gainAll(state, b.paid, 'build');
+  gainAll(state, demolishRefund(state, b), 'build');
   state.buildings = state.buildings.filter((o) => o.uid !== uid);
   touch(state);
   return { ok: true, value: undefined };
@@ -298,12 +299,12 @@ function finishConstruction(state: GameState, b: Building): void {
   b.buildLeft = b.buildTotal = 0;
   const value = b.paid ? costValue(b.paid) : 0;
   b.paid = null;
-  b.status = 'idle';
+  b.status = b.paused ? 'paused' : 'idle';
   touch(state);
   if (def.category !== 'decor') {
     count(state, isNew ? 'built' : 'upgraded');
-    // Freie Bewohner übernehmen neue Arbeitsplätze sofort; das erspart Leerlauf nach jedem Bau.
-    const hire = Math.min(freeCitizens(state), slotsOf(b) - b.workers);
+    // Freie Bewohner übernehmen neue Arbeitsplätze sofort; das erspart Leerlauf nach jedem Bau. Ruhende Betriebe stellen niemanden ein.
+    const hire = b.paused ? 0 : Math.min(freeCitizens(state), slotsOf(b) - b.workers);
     if (hire > 0) {
       b.workers += hire;
       touch(state);
@@ -328,7 +329,7 @@ export function setPaused(state: GameState, uid: number, paused: boolean): Actio
   const b = findBuilding(state, uid);
   if (!b) return fail('Gebäude nicht gefunden');
   b.paused = paused;
-  if (paused) b.status = 'paused';
+  b.status = paused ? 'paused' : 'idle';
   touch(state);
   return { ok: true, value: undefined };
 }
@@ -340,13 +341,31 @@ export function availableRecipes(state: GameState, b: Building): RecipeId[] {
   });
 }
 
+/**
+ * Gleicht die Standardrezepte mit dem Freigeschalteten ab: Betriebe ohne Ware beginnen, sobald Zeitalter oder Technik
+ * eine erlauben; gesperrte Rezepte (ältere Spielstände) werden abgelegt. Aufzurufen nach jeder Freischaltung.
+ */
+export function refreshRecipes(state: GameState): void {
+  for (const b of state.buildings) {
+    if (!BUILDING_MAP[b.type].recipes) continue;
+    const open = availableRecipes(state, b);
+    if (b.recipe && open.includes(b.recipe) && b.queue.every((o) => open.includes(o.recipe))) continue;
+    rearrange(state, b, () => {
+      b.queue = b.queue.filter((o) => open.includes(o.recipe));
+      if (!b.recipe || !open.includes(b.recipe)) b.recipe = open[0] ?? null;
+    });
+  }
+}
+
 /** Ändert die Auftragslage; wechselt dadurch die Ware, wird der angefangene Durchlauf erstattet und verworfen. */
 function rearrange(state: GameState, b: Building, change: () => void): void {
   const before = activeRecipe(b);
-  const inputs = before && b.running ? batchInputs(state, b, before) : null;
+  // Erstattet wird das wirklich Bezahlte; ein Ausbau während des Durchlaufs darf die Erstattung nicht erhöhen.
+  const inputs = before && b.running ? (b.batchPaid ?? batchInputs(state, b, before)) : null;
   change();
   if (!inputs || activeRecipe(b) === before) return;
   gainAll(state, inputs);
+  b.batchPaid = null;
   b.running = false;
   b.progress = 0;
 }

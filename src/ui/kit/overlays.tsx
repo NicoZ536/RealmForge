@@ -1,21 +1,72 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { IconButton } from './controls';
 
-/** Schließt per Escape (Desktop) und setzt den Fokus in das Overlay. */
-function useOverlay(onClose: (() => void) | undefined) {
+// ───────────────────────────── Stapel der Überlagerungen ─────────────────────────────
+
+interface Layer { el: HTMLElement; /** Dialoge liegen stets über Blättern, gleich wann sie erscheinen. */ rank: number; close: () => void }
+const layers: Layer[] = [];
+let silenced: HTMLElement[] = [];
+
+/** Alles außerhalb der obersten Überlagerung ist weder mit der Tastatur noch für Vorleseprogramme erreichbar. Meldungen und der tippbare Schleier bleiben. */
+function silence(): void {
+  for (const el of silenced) el.inert = false;
+  silenced = [];
+  const top = layers[layers.length - 1];
+  if (!top) return;
+  for (let el: HTMLElement = top.el; el.parentElement && !el.classList.contains('stage') && el !== document.body; el = el.parentElement) {
+    for (const other of el.parentElement.children) {
+      if (other === el || !(other instanceof HTMLElement) || other.inert || other.matches('.toasts, .k-backdrop, script, style')) continue;
+      other.inert = true;
+      silenced.push(other);
+    }
+  }
+}
+
+/** Escape gilt nur der obersten Überlagerung; ohne eigenes Schließen (Pflichtentscheidung) geschieht nichts. */
+function onEscape(e: KeyboardEvent): void {
+  if (e.key === 'Escape') layers[layers.length - 1]?.close();
+}
+
+/** Legt die Überlagerung auf den Stapel, sperrt alles darunter und setzt den Fokus hinein. */
+function useOverlay(rank: number, onClose: (() => void) | undefined) {
   const ref = useRef<HTMLDivElement>(null);
   const close = useRef(onClose);
   useEffect(() => { close.current = onClose; });
   useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
     const previous = document.activeElement as HTMLElement | null;
-    ref.current?.focus({ preventScroll: true });
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') close.current?.(); };
-    window.addEventListener('keydown', onKey);
+    const layer: Layer = { el, rank, close: () => close.current?.() };
+    const above = layers.findIndex((l) => l.rank > rank);
+    layers.splice(above < 0 ? layers.length : above, 0, layer);
+    if (layers.length === 1) window.addEventListener('keydown', onEscape);
+    silence();
+    if (layers[layers.length - 1] === layer) el.focus({ preventScroll: true });
     return () => {
-      window.removeEventListener('keydown', onKey);
+      layers.splice(layers.indexOf(layer), 1);
+      if (layers.length === 0) window.removeEventListener('keydown', onEscape);
+      silence();
       previous?.focus?.({ preventScroll: true });
     };
-  }, []);
+  }, [rank]);
+  return ref;
+}
+
+/** Meldet der Bühne die Höhe der Fußzeile, damit Meldungen darüber statt darauf erscheinen. */
+function useFootHeight(present: boolean) {
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = ref.current, host = el?.closest<HTMLElement>('.stage');
+    if (!present || !el || !host) return;
+    const measure = () => host.style.setProperty('--sheet-foot', `${el.offsetHeight}px`);
+    measure();
+    const watch = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
+    watch?.observe(el);
+    return () => {
+      watch?.disconnect();
+      host.style.removeProperty('--sheet-foot');
+    };
+  }, [present]);
   return ref;
 }
 
@@ -23,7 +74,8 @@ function useOverlay(onClose: (() => void) | undefined) {
 export function Sheet({ title, sub, lead, onClose, footer, children }: {
   title: ReactNode; sub?: ReactNode; /** Bild oder Icon links. */ lead?: ReactNode; onClose: () => void; footer?: ReactNode; children: ReactNode;
 }) {
-  const ref = useOverlay(onClose);
+  const ref = useOverlay(0, onClose);
+  const foot = useFootHeight(Boolean(footer));
   const [drag, setDrag] = useState(0);
   const [dragging, setDragging] = useState(false);
   const start = useRef<number | null>(null);
@@ -48,7 +100,7 @@ export function Sheet({ title, sub, lead, onClose, footer, children }: {
           <IconButton icon="ui:close" label="Schließen" onClick={onClose} />
         </div>
         <div className="k-sheet__body">{children}</div>
-        {footer && <div className="k-sheet__foot">{footer}</div>}
+        {footer && <div className="k-sheet__foot" ref={foot}>{footer}</div>}
       </div>
     </>
   );
@@ -58,7 +110,7 @@ export function Sheet({ title, sub, lead, onClose, footer, children }: {
 export function Dialog({ title, onClose, footer, children, hero }: {
   title?: ReactNode; onClose?: () => void; footer?: ReactNode; children?: ReactNode; /** Randloses Bild oben. */ hero?: ReactNode;
 }) {
-  const ref = useOverlay(onClose);
+  const ref = useOverlay(1, onClose);
   return (
     <div className="k-dialog-wrap" onClick={(e) => { if (e.target === e.currentTarget) onClose?.(); }}>
       <div className="k-dialog" role="dialog" aria-modal="true" aria-label={typeof title === 'string' ? title : undefined} ref={ref} tabIndex={-1} style={{ outline: 'none' }}>

@@ -17,10 +17,16 @@
 .topbar__xp { width: 38px; height: 6px; margin-top: 4px; background: #24150d; box-shadow: 0 0 0 2px #24150d; }
 .topbar__xp i { display: block; height: 100%; background: var(--gold); transform-origin: left; }
 
-@media (max-width: 350px) {
-  .topbar__level { flex-basis: 42px; }
-  .topbar__top { font-size: 14px; }
+@container (max-width: 389px) {
+  .topbar__level { flex-basis: 46px; }
+  .topbar__top { font-size: 15px; gap: 1px; }
   .topbar__top .icon { width: 16px; height: 16px; }
+}
+@container (max-width: 350px) {
+  .topbar__level { flex-basis: 40px; }
+  .topbar__cell { padding-left: 0; padding-right: 0; }
+  .topbar__top { font-size: 13px; }
+  .topbar__top .icon { width: 14px; height: 14px; }
   .topbar__rate { font-size: 12px; }
 }
 
@@ -29,6 +35,8 @@
 .nav__item { position: relative; flex: 1 1 0; min-width: 0; min-height: var(--nav-h); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; padding: 9px 0 4px; border: 0;
   background: none; color: #d9c39b; cursor: pointer; font: 500 13px/1.1 var(--font-title); }
 .nav__item .icon { transition: transform 0.12s var(--ease-out); }
+.nav__item:active { background: #ffffff14; color: var(--paper); }
+.nav__item:active .icon { transform: translateY(2px); }
 .nav__item[aria-current='page'] { background: var(--wood-dark); color: var(--gold-light); box-shadow: inset 0 3px 0 var(--gold); }
 .nav__item[aria-current='page'] .icon { transform: translateY(-2px) scale(1.12); }
 .nav__item .k-dot { top: 7px; right: calc(50% - 25px); }
@@ -36,8 +44,13 @@
 /* ── Meldungen ── */
 .toasts { position: absolute; z-index: 70; top: calc(var(--safe-top) + var(--topbar-h) + 8px); left: 10px; right: 10px; display: grid; gap: 8px; justify-items: center; pointer-events: none; }
 /* Im Königreich bleiben Aufgabenband und rechte Knopfspalte frei. */
-.toasts[data-low='true'] { top: calc(var(--safe-top) + var(--topbar-h) + 82px); right: 72px; justify-items: start; }
-.toast { pointer-events: auto; display: flex; align-items: center; gap: 8px; max-width: 100%; min-height: 44px; margin: 3px; padding: 7px 12px; border: 0; background: var(--night-2); color: var(--paper); font: 500 16px/1.2 var(--font-body); text-align: left; animation: pop-in 0.2s var(--ease-out);
+.toasts[data-place='map'] { top: calc(var(--safe-top) + var(--topbar-h) + 82px); right: 72px; justify-items: start; }
+.toasts[data-place='screen'] { top: auto; bottom: calc(var(--nav-h) + var(--safe-bottom) + 12px); }
+/* --sheet-foot setzt das offene Blatt selbst (ui/kit/overlays.tsx). */
+.toasts[data-place='sheet'] { top: auto; bottom: calc(max(var(--sheet-foot, 0px), var(--safe-bottom)) + 12px); }
+.toasts[data-place='dialog'] { top: calc(var(--safe-top) + 6px); }
+button.toast { pointer-events: auto; cursor: pointer; }
+.toast { display: flex; align-items: center; gap: 8px; max-width: 100%; min-height: 44px; margin: 3px; padding: 7px 12px; border: 0; background: var(--night-2); color: var(--paper); font: 500 16px/1.2 var(--font-body); text-align: left; animation: pop-in 0.2s var(--ease-out);
   --frame: #0d0914; box-shadow: inset 4px 0 0 var(--tone, var(--wood-shine)), 0 -3px 0 var(--frame), 0 3px 0 var(--frame), -3px 0 0 var(--frame), 3px 0 0 var(--frame); }
 .toast[data-tone='good'] { --tone: var(--green-light); }
 .toast[data-tone='bad'] { --tone: var(--red-light); }

@@ -2,9 +2,9 @@ import { useEffect, useRef } from 'react';
 import { Icon, useHold } from '../kit';
 import s from './population.module.css';
 
-/** Minus/Plus für die Arbeiterliste: bleibt auch ohne freie Bürger bei der Anzeige „besetzt/Plätze“. */
+/** Minus/Plus für die Arbeiterliste: bleibt auch ohne freie Bewohner bei der Anzeige „besetzt/Plätze“. */
 export function WorkStepper({ uid, value, max, canAdd, label, onChange }: {
-  uid: number; value: number; max: number; /** Gibt es noch freie Bürger? */ canAdd: boolean; label: string; onChange: (uid: number, next: number) => void;
+  uid: number; value: number; max: number; /** Gibt es noch freie Bewohner? */ canAdd: boolean; label: string; onChange: (uid: number, next: number) => void;
 }) {
   const latest = useRef({ value, max, canAdd });
   useEffect(() => { latest.current = { value, max, canAdd }; });

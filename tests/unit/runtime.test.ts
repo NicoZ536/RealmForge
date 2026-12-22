@@ -239,6 +239,74 @@ describe('Sichern', () => {
     expect((await session.listBackups(1))[0]).toMatchObject({ reason: 'overwrite', meta: { kingdomName: 'Eichental' } });
   });
 
+  it('sichert beim Verlassen auch gerade geänderte Einstellungen', async () => {
+    const { updateSettings, settings } = await playing();
+    const { loadSettings } = await import('../../src/services/storage');
+    updateSettings({ music: 0.25 });
+    window.dispatchEvent(new Event('pagehide'));
+    await settle();
+    expect(await loadSettings()).toEqual({ ...settings.get(), music: 0.25 });
+  });
+
+  it('ersetzt beim Verlassen kein Reich, dessen Sicherung noch aussteht', async () => {
+    const first = await playing();
+    await drive(first.session.exitToMenu());
+    first.db.closeDb();
+    channels = [];
+    const { session, ui } = await drive(openTab());
+    const { put } = IDBObjectStore.prototype;
+    vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementation(function (this: IDBObjectStore, ...args) {
+      if (this.name === 'backups') throw new DOMException('voll', 'QuotaExceededError');
+      return put.apply(this, args);
+    });
+    await drive(session.newGame(1, { kingdomName: 'Neuland', rulerName: 'Berta' }));
+    expect(ui.get().toasts).toHaveLength(1);
+    show('hidden');
+    await settle();
+    const { listSlots } = await import('../../src/services/storage');
+    expect((await listSlots())[0]?.kingdomName).toBe('Eichental');
+  });
+
+  it('legt das laufende Reich neu an, wenn der Browser die Websitedaten räumt', async () => {
+    const { session, game } = await playing();
+    await drive(session.exitToMenu());
+    await drive(session.newGame(2, { kingdomName: 'Neuland', rulerName: 'Berta' }));
+    await pass(5000);
+    await new Promise((resolve) => { indexedDB.deleteDatabase('realmforge').addEventListener('success', resolve); });
+    expect(await session.saveNow()).toBe(true);
+    expect(session.getState()).toMatchObject({ phase: 'playing', blocked: false, saveStatus: 'idle' });
+    const { time } = game.getState();
+    await drive(session.exitToMenu());
+    expect(session.getState().slots.map((s) => s.kingdomName)).toEqual(['Neuland']);
+    await drive(session.loadGame(2));
+    expect(game.getState().time).toBe(time);
+  });
+
+  it('zeigt bei hängendem Speicher keine leeren Plätze, sondern versucht es auf Wunsch erneut', async () => {
+    const first = await playing();
+    await drive(first.session.exitToMenu());
+    first.db.closeDb();
+    channels = [];
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const hang = vi.spyOn(IDBFactory.prototype, 'open').mockImplementation(() => new EventTarget() as IDBOpenDBRequest);
+    const { session } = await drive(openTab());
+    expect(session.getState()).toMatchObject({ phase: 'menu', stuck: true, persistent: true });
+    expect((await session.newGame(1, names)).ok).toBe(false);
+    expect(await drive(session.retryStorage())).toBe(false);
+    hang.mockRestore();
+    expect(await drive(session.retryStorage())).toBe(true);
+    expect(session.getState()).toMatchObject({ stuck: false, persistent: true, blocked: false, slots: [{ kingdomName: 'Eichental' }] });
+  });
+
+  it('spielt bei hängendem Speicher nur auf ausdrücklichen Wunsch ohne ihn', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    vi.spyOn(IDBFactory.prototype, 'open').mockImplementation(() => new EventTarget() as IDBOpenDBRequest);
+    const { session } = await drive(openTab());
+    await drive(session.playWithoutStorage());
+    expect(session.getState()).toMatchObject({ stuck: false, persistent: false, phase: 'menu' });
+    expect((await drive(session.newGame(1, names))).ok).toBe(true);
+  });
+
   it('gründet eine Dynastie nur mit Sicherung des alten Reichs', async () => {
     const { session, game } = await playing();
     const { heritageChoices } = await import('../../src/game/systems/prestige');
@@ -332,6 +400,83 @@ describe('Web Locks', () => {
 
 const fail = () => ({ ok: false as const, error: 'Geht nicht' });
 
+describe('Aktualisierung', () => {
+  interface Callbacks { onNeedRefresh(): void; onNeedReload(): void; onRegisteredSW(url: string, registration: unknown): void }
+  let callbacks: Callbacks;
+  const reload = vi.fn();
+  const skipWaiting = vi.fn();
+  let waiting: EventTarget & { state: string };
+  beforeEach(() => {
+    reload.mockClear();
+    skipWaiting.mockClear();
+    waiting = Object.assign(new EventTarget(), { state: 'installed' });
+    vi.stubGlobal('location', { reload });
+    vi.stubGlobal('navigator', { serviceWorker: { ready: Promise.resolve({}) } });
+    vi.doMock('virtual:pwa-register', () => ({
+      registerSW: (given: Callbacks) => {
+        callbacks = given;
+        return async () => { skipWaiting(); };
+      },
+    }));
+  });
+  afterEach(() => { vi.doUnmock('virtual:pwa-register'); });
+  const updates = (ui: Runtime['ui']) => ui.get().toasts.filter((t) => t.text === 'Eine neue Version liegt bereit');
+
+  it('meldet eine neue Version im laufenden Spiel genau einmal und führt zu den Einstellungen', async () => {
+    const { registerPwa, ui, goto } = await playing();
+    registerPwa();
+    callbacks.onNeedRefresh();
+    expect(updates(ui)).toMatchObject([{ goto: 'settings', count: 1 }]);
+    await pass(20_000);
+    expect(updates(ui)).toEqual([]);
+    goto('settings');
+    expect(ui.get().sheets.map((s) => s.name)).toEqual(['settings']);
+  });
+
+  it('überlässt den Hinweis im Hauptmenü dem Menü', async () => {
+    const { registerPwa, session, ui } = await drive(openTab());
+    registerPwa();
+    callbacks.onNeedRefresh();
+    await drive(session.newGame(1, names));
+    expect(updates(ui)).toEqual([]);
+  });
+
+  it('startet die neue Version auch, wenn noch kein Service Worker die Seite steuert, und lädt nur einmal neu', async () => {
+    const { registerPwa, updateApp, session } = await playing();
+    registerPwa();
+    callbacks.onRegisteredSW('', { waiting });
+    callbacks.onNeedRefresh();
+    await pass(3000);
+    const work = updateApp();
+    await settle();
+    expect(session.getState().lastSavedAt).toBe(Date.now());
+    expect(skipWaiting).toHaveBeenCalledOnce();
+    expect(reload).not.toHaveBeenCalled();
+    waiting.state = 'activated';
+    waiting.dispatchEvent(new Event('statechange'));
+    expect(reload).toHaveBeenCalledOnce();
+    callbacks.onNeedReload();
+    expect(await drive(work)).toBe(true);
+    expect(reload).toHaveBeenCalledOnce();
+  });
+
+  it('lädt auch neu, wenn sich der neue Service Worker nicht meldet', async () => {
+    const { registerPwa, updateApp } = await drive(openTab());
+    registerPwa();
+    callbacks.onNeedRefresh();
+    expect(await drive(updateApp())).toBe(true);
+    expect(reload).toHaveBeenCalledOnce();
+  });
+
+  it('weiß auch in späteren Sitzungen, dass das Spiel offline läuft', async () => {
+    const { registerPwa } = await drive(openTab());
+    registerPwa();
+    await settle();
+    const { pwa } = await import('../../src/services/pwa');
+    expect(pwa.getState().offlineReady).toBe(true);
+  });
+});
+
 describe('Oberfläche', () => {
   it('ordnet Dialoge nach Dringlichkeit und fasst Aufstiege zusammen', async () => {
     const { ui, closeDialog, confirm } = await drive(openTab());
@@ -392,6 +537,41 @@ describe('Kalender', () => {
     for (const [y, m, d, week] of [[2026, 0, 1, '2026-W01'], [2027, 0, 1, '2026-W53'], [2027, 0, 4, '2027-W01'], [2024, 11, 30, '2025-W01'], [2026, 4, 17, '2026-W20'], [2026, 4, 18, '2026-W21']] as const) {
       expect(weekKey(new Date(y, m, d, 23, 59))).toBe(week);
     }
+  });
+});
+
+describe('Ton im Hintergrund', () => {
+  it('verstummt, wenn die Freigabe erst gelingt, nachdem die App wieder verborgen ist', async () => {
+    let grant: () => void = () => undefined;
+    let state = 'suspended';
+    class Context extends EventTarget {
+      get state(): string { return state; }
+      private enter(next: string): void {
+        state = next;
+        this.dispatchEvent(new Event('statechange'));
+      }
+      resume = (): Promise<void> => new Promise((resolve) => { grant = () => { this.enter('running'); resolve(); }; });
+      suspend = async (): Promise<void> => { this.enter('suspended'); };
+    }
+    const bus = { gain: { setTargetAtTime: () => undefined, setValueAtTime: () => undefined } };
+    vi.doMock('../../src/audio/graph', () => ({ buildGraph: () => ({ ctx: { currentTime: 0 }, sfx: bus, music: bus, ambience: bus }) }));
+    vi.stubGlobal('AudioContext', Context);
+    vi.stubGlobal('navigator', {});
+    vi.resetModules();
+    const { audio } = await import('../../src/audio');
+    vi.doUnmock('../../src/audio/graph');
+    audio.applySettings({ music: 0, sfx: 0, ambience: 0, haptics: false });
+    audio.install();
+    audio.unlock();
+    show('hidden');
+    grant();
+    await settle();
+    expect(state).toBe('suspended');
+    show('visible');
+    grant();
+    await settle();
+    expect(state).toBe('running');
+    show('hidden');
   });
 });
 

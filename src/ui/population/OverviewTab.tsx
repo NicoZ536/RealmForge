@@ -1,8 +1,9 @@
+import { useEffect, useRef } from 'react';
 import { POPULATION } from '../../game/data/balance';
 import { RESOURCE_MAP } from '../../game/data/resources';
 import { happinessTarget, jobless } from '../../game/systems/population';
 import type { GameState } from '../../game/types';
-import { openSheet, setTab } from '../../store';
+import { openSheet, setTab, useUi } from '../../store';
 import { duration, percent, rate, short } from '../../utils/format';
 import { AnimatedNumber, Icon, Section } from '../kit';
 import { FestivalPanel } from './FestivalPanel';
@@ -16,6 +17,10 @@ import s from './population.module.css';
 export const SIGN: Record<Verdict, string> = { good: 'ui:check', warn: 'ui:warning', bad: 'ui:close' };
 
 export function OverviewTab({ state }: { state: GameState }) {
+  // Hinführungen (z. B. die Festaufgabe) zeigen direkt auf das Volksfest am Ende der Seite.
+  const params = useUi((u) => u.params);
+  const feast = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (params.focus === 'festival') feast.current?.scrollIntoView?.({ block: 'center' }); }, [params]);
   return (
     <>
       <Village state={state} />
@@ -23,7 +28,7 @@ export function OverviewTab({ state }: { state: GameState }) {
       <Mood state={state} />
       <Section title="Speiseplan" icon="happy:food" aside={`${rate(-state.population.total * POPULATION.foodPerMin)} Nährwert/min`}><Table state={state} /></Section>
       <Housing state={state} />
-      <Section title="Volksfest" icon="res:ale"><FestivalPanel state={state} /></Section>
+      <div ref={feast}><Section title="Volksfest" icon="res:ale"><FestivalPanel state={state} /></Section></div>
     </>
   );
 }
@@ -40,7 +45,7 @@ function Residents({ state }: { state: GameState }) {
   return (
     <div className={s.board}>
       <div className={s.census}>
-        <p className={s.big}><AnimatedNumber value={c.total} /><small>/{short(c.cap)} Einwohner</small></p>
+        <p className={s.big}><AnimatedNumber value={c.total} /><small>/{short(c.cap)} Bewohner</small></p>
         <p className={s.flow} data-tone={g.perMinute > 0 ? 'good' : g.perMinute < 0 ? 'bad' : undefined}>
           <b>{rate(g.perMinute)}</b>/min
         </p>

@@ -30,6 +30,8 @@ export interface TerrainEnvironment {
   roads: ReadonlySet<number>;
   /** Kachelindex → 1 Gebäude, 2 Baustelle, 3 Dekoration. */
   yards: ReadonlyMap<number, number>;
+  /** Bebaute Kacheln außerhalb der Spielkarte oder des Gebiets (gridIndex), z. B. unter den Weltwundern am Rand. */
+  landmarks?: readonly number[];
 }
 
 // ───────────────────────────── Rauschen & Rampen ─────────────────────────────
@@ -118,6 +120,12 @@ export class TerrainPainter {
     }
     if (!before || before.age !== env.age) this.dirty.fill(1);
     this.built.fill(0);
+    const landmarks = env.landmarks ?? [], old = before?.landmarks ?? [];
+    const moved = landmarks.length !== old.length || landmarks.some((g, i) => g !== old[i]);
+    if (moved) {
+      for (const g of old) this.yard[g] = 0;
+      for (const g of [...old, ...landmarks]) this.touchTile((g % GRID_SIZE) + GRID_MIN, Math.floor(g / GRID_SIZE) + GRID_MIN);
+    }
     for (let ty = 0; ty < MAP.size; ty++) for (let tx = 0; tx < MAP.size; tx++) {
       const i = ty * MAP.size + tx, g = gridIndex(tx, ty);
       const road = env.roads.has(i) ? 1 : 0, yard = env.yards.get(i) ?? 0;
@@ -126,12 +134,16 @@ export class TerrainPainter {
       this.yard[g] = yard;
       if (road || yard) for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) this.built[gridIndex(tx + dx, ty + dy)] = 1;
     }
+    for (const g of landmarks) {
+      this.yard[g] = 1;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) this.built[g + dy * GRID_SIZE + dx] = 1;
+    }
     this.env = { ...env, cleared: [...env.cleared] };
     const occupied = new Set<number>([...env.roads, ...env.yards.keys()]);
     const world = {
-      seed: this.seed, age: env.age, grid: this.grid, mountains: this.mountains, distance: this.distance, occupied, variants: this.variants,
+      seed: this.seed, age: env.age, grid: this.grid, mountains: this.mountains, distance: this.distance, occupied, reserved: new Set(landmarks), variants: this.variants,
     };
-    if (!before || before.age !== env.age) this.outer = outerProps(world);
+    if (!before || before.age !== env.age || moved) this.outer = outerProps(world);
     this.props = [...innerProps(world), ...this.outer];
   }
 

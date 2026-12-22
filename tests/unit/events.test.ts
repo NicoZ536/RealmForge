@@ -13,6 +13,7 @@ import { setSignalSink } from '@/game/engine/signals';
 import { simulate } from '@/game/engine/simulate';
 import { createGame } from '@/game/engine/state';
 import { chooseEvent, choiceCost, eventView, eventWeight, isEligible, resolveEvent, spawnEvent, tickEvents } from '@/game/systems/events';
+import { priceInfo } from '@/game/systems/trade';
 import type { AgeIndex, Effect, GameSignal, GameState, KingdomId } from '@/game/types';
 
 function realm(age: AgeIndex, seed = 11, fill = 1): GameState {
@@ -66,6 +67,24 @@ describe('Ereignisdaten', () => {
         }
       }
     }
+  });
+
+  /** Regressionstest: „Der Preis des Salzes“ hob nur den Lederpreis, weil gleichnamige Wirkungen einander ersetzen. */
+  it('jede versprochene Marktwirkung einer Wahl kommt an', () => {
+    let pairs = 0;
+    for (const def of EVENTS) def.choices.forEach((choice, index) => {
+      const shifts = choice.outcomes.flatMap((o) => (o.kind === 'marketShift' ? [o] : []));
+      if (shifts.length === 0 || choice.chance !== undefined) return;
+      if (shifts.length > 1) pairs++;
+      const state = realm(6);
+      const before = Object.fromEntries(shifts.map((o) => [o.res, priceInfo(state, o.res).sell]));
+      expect(resolveEvent(state, spawnEvent(state, def.id)!, index).ok, def.id).toBe(true);
+      for (const o of shifts) {
+        const now = priceInfo(state, o.res).sell;
+        if (o.demand > 1) expect(now, `${def.name}: ${o.res}`).toBeGreaterThan(before[o.res]!); else expect(now, `${def.name}: ${o.res}`).toBeLessThan(before[o.res]!);
+      }
+    });
+    expect(pairs).toBeGreaterThan(0);
   });
 
   it('auch Regionen und Expeditionen nutzen nur gültige Modifikatoren', () => {

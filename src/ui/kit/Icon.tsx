@@ -1,7 +1,8 @@
 import type { CSSProperties } from 'react';
-import { type IconName, hasIcon, iconRaster } from '../../gfx/icons';
+import { type IconName, hasIcon, iconRaster, iconReady } from '../../gfx/icons';
 import { rasterUrl } from '../../gfx/icons/url';
-import { enlarge } from '../../gfx/pixel';
+import { enlarge, type PixelRaster } from '../../gfx/pixel';
+import { usePicture } from './pictures';
 
 interface IconProps {
   name: IconName;
@@ -20,12 +21,16 @@ const warned = new Set<string>();
  * Passende Bildquelle: Bei ganzzahligem Verhältnis genügt das Original. Sonst wird zunächst scharf auf das
  * nächste Vielfache vergrößert und dann vom Browser verkleinert – so bleiben alle Pixel gleich breit.
  */
-function source(name: IconName, size: number): { url: string; exact: boolean } {
-  const raster = iconRaster(name);
+function fit(raster: PixelRaster, size: number): { factor: number; exact: boolean } {
   const ratio = typeof devicePixelRatio === 'number' && devicePixelRatio > 0 ? devicePixelRatio : 1;
   const zoom = (size * ratio) / Math.max(raster.width, raster.height);
   const exact = Math.abs(zoom - Math.round(zoom)) < 0.01 && zoom >= 0.99;
-  const factor = exact ? 1 : Math.max(1, Math.min(8, Math.ceil(zoom)));
+  return { exact, factor: exact ? 1 : Math.max(1, Math.min(8, Math.ceil(zoom))) };
+}
+
+function source(name: IconName, size: number): { url: string; exact: boolean } {
+  const raster = iconRaster(name);
+  const { factor, exact } = fit(raster, size);
   const key = `${name}@${factor}`;
   let url = urls.get(key);
   if (!url) {
@@ -35,12 +40,26 @@ function source(name: IconName, size: number): { url: string; exact: boolean } {
   return { url, exact };
 }
 
-export function Icon({ name, size = 24, className, title, style }: IconProps) {
+export function Icon(props: IconProps) {
+  const { name } = props;
   if (import.meta.env?.DEV && !hasIcon(name) && !warned.has(name)) {
     warned.add(name);
     console.warn(`Unbekanntes Icon „${name}“`);
   }
-  const { url, exact } = source(name, size);
+  // Gebäude sind verkleinerte Modelle und werden nachgereicht; gezeichnete Icons stehen sofort.
+  return name.startsWith('building:') && !iconReady(name) ? <Late {...props} /> : <Drawn {...props} />;
+}
+
+const EMPTY = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
+
+/** Hält den Platz mit einem leeren Bild frei, bis das Gebäude gerechnet ist. */
+function Late(props: IconProps) {
+  const ready = usePicture(props.name, () => iconRaster(props.name));
+  return ready ? <Drawn {...props} /> : <Drawn {...props} pending />;
+}
+
+function Drawn({ name, size = 24, className, title, style, pending = false }: IconProps & { pending?: boolean }) {
+  const { url, exact } = pending ? { url: EMPTY, exact: true } : source(name, size);
   return (
     <img
       src={url}

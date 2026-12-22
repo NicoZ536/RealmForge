@@ -8,10 +8,10 @@ import { CATEGORY_NAMES, RESOURCE_MAP } from '../../game/data/resources';
 import { adjacencyBonus, derived, mod, roadTiles, touchesRoad } from '../../game/engine/derived';
 import { getMetric, requirementText, unmetRequirements } from '../../game/engine/metrics';
 import { computeRates } from '../../game/engine/rates';
-import { capacity, entries, exceedsCapacity } from '../../game/engine/resources';
+import { capacity, entries, exceedsCapacity, missing, storageLimit } from '../../game/engine/resources';
 import { scaled, staffing, workerSlots } from '../../game/engine/staffing';
 import {
-  availableRecipes, buildBlocker, buildingCost, checkPlacement, constructionQueue, countType, isUnlocked, maxCountOf, occupancy, upgradeBlocker,
+  availableRecipes, buildBlocker, buildingCost, checkPlacement, constructionQueue, countType, isUnlocked, maxCountOf, maxLevelOf, occupancy,
 } from '../../game/systems/buildings';
 import { freeCitizens, growthPerMinute, popCap } from '../../game/systems/population';
 import { activeRecipe, batchInputs, batchOutputs, globalSpeed } from '../../game/systems/production';
@@ -88,7 +88,7 @@ export function statsAt(state: GameState, b: Building, level: number): Stat[] {
     for (const [res, n] of entries(inputs)) add(`in.${res}`, `res:${res}`, `Verbrauch ${RESOURCE_MAP[res].name}`, n, amount(n), true);
   }
   add('housing', 'ui:home', 'Wohnraum', scaled(def.housing, level) * (1 + mod(state, 'pop.cap')));
-  add('service', def.service ? `happy:${def.service.factor}` : '', def.service ? `${FACTOR_NAMES[def.service.factor]} für Einwohner` : '', Math.floor(scaled(def.service?.coverage, level)));
+  add('service', def.service ? `happy:${def.service.factor}` : '', def.service ? `${FACTOR_NAMES[def.service.factor]} für Bewohner` : '', Math.floor(scaled(def.service?.coverage, level)));
   add('security', 'ui:security', 'Sicherheit', scaled(def.security, level));
   add('gold', 'res:gold', 'Gold je Minute', scaled(def.goldIncome, level) * (1 + mod(state, 'prod.res.gold')));
   const research = scaled(def.researchSpeed, level);
@@ -223,8 +223,6 @@ export function buildEntry(state: GameState, def: BuildingDef): BuildEntry {
     return entry(2, later > 0 ? `Alle ${max === 1 ? '' : `${max} `}gebaut, mehr ab „${AGES[later]!.name}“`.replace('Alle gebaut', 'Schon gebaut') : max === 1 ? 'Steht bereits' : `Alle ${max} stehen bereits`);
   }
   if (def.region && state.regions[def.region].status !== 'claimed') return entry(3, `Erschließe zuerst: ${REGION_MAP[def.region].name}`);
-  const small = exceedsCapacity(state, cost);
-  if (small[0]) return entry(1, `Dein Lager fasst nur ${short(capacity(state, small[0]))} ${RESOURCE_MAP[small[0]].name}. Erweitere es zuerst.`);
   const blocker = buildBlocker(state, def.id);
   return blocker ? entry(1, blocker) : entry(0, null);
 }
@@ -253,13 +251,78 @@ function bestHome(state: GameState): BuildingTypeId | null {
   return (homes.find((d) => exceedsCapacity(state, buildingCost(state, d.id, 1)).length === 0) ?? homes[0])?.id ?? null;
 }
 
+export interface StoragePlan { type: BuildingTypeId; /** Bestehendes Gebäude: ausbauen; fehlt beim Neubau. */ uid?: number; /** Es wird bereits daran gebaut. */ running: boolean }
+
+/** Welcher Bau mehr Platz für eine Ware schafft, bevorzugt einer, der selbst ins Lager passt. */
+export function storagePlan(state: GameState, res: ResourceId): StoragePlan | null {
+  const { category } = RESOURCE_MAP[res];
+  const types: BuildingTypeId[] = res === 'gold' ? ['treasury', 'bank', 'townhall'] : category === 'rare' ? ['treasury', 'warehouse'] : category === 'basic' ? ['warehouse', 'townhall'] : ['warehouse'];
+  const options: (StoragePlan & { fits: boolean })[] = [];
+  for (const type of types) {
+    const own = state.buildings.filter((b) => b.type === type);
+    const site = own.find((b) => b.buildLeft > 0);
+    if (site) return { type, uid: site.uid, running: true };
+    const fits = (cost: Cost) => exceedsCapacity(state, cost).length === 0;
+    const best = own.filter((b) => b.level > 0 && b.level < maxLevelOf(state, type)).sort((a, b) => b.level - a.level)[0];
+    if (best) options.push({ type, uid: best.uid, running: false, fits: fits(buildingCost(state, type, best.level + 1)) });
+    if (isUnlocked(state, type) && own.length < maxCountOf(state, type)) options.push({ type, running: false, fits: fits(buildingCost(state, type, 1, own.length)) });
+  }
+  const pick = options.find((o) => o.fits) ?? options[0];
+  return pick ? { type: pick.type, running: false, ...(pick.uid === undefined ? {} : { uid: pick.uid }) } : null;
+}
+
+/** Ab so vielen Bewohnern ohne freie Stelle – und ab diesem Anteil am Volk – ist Arbeit dringender als Wohnraum. */
+const IDLE_FROM = 6, IDLE_SHARE = 0.2;
+
+/** Bewohner, für die es auch nach Abschluss aller Baustellen keine Stelle gibt; 0, solange es nur wenige sind. */
+export function withoutWork(state: GameState): number {
+  const coming = state.buildings.reduce((sum, b) => sum + (b.buildLeft > 0 ? workerSlots(BUILDING_MAP[b.type], b.level + 1) - workerSlots(BUILDING_MAP[b.type], b.level) : 0), 0);
+  const { slots, assigned } = derived(state);
+  const idle = freeCitizens(state) - Math.max(0, slots - assigned) - coming;
+  return idle >= Math.max(IDLE_FROM, state.population.total * IDLE_SHARE) ? idle : 0;
+}
+
+/**
+ * Betrieb, der freien Bewohnern Arbeit gibt: am liebsten einer, der eine der `needs` herstellt (die dringendste zuerst),
+ * sonst der für die Ware mit dem leersten Lager. Betriebe, deren Zutaten jetzt schon knapp werden, helfen nicht.
+ */
+function workplaceFor(state: GameState, needs: readonly ResourceId[]): { type: BuildingTypeId; res: ResourceId | null } | null {
+  const rates = computeRates(state);
+  const open = (type: BuildingTypeId) => {
+    const def = BUILDING_MAP[type];
+    return def.workers !== undefined && !def.region && isUnlocked(state, type) && countType(state, type) < maxCountOf(state, type)
+      && exceedsCapacity(state, buildingCost(state, type, 1)).length === 0;
+  };
+  const fed = (type: BuildingTypeId, res: ResourceId) =>
+    RECIPES.some((r) => r.building === type && r.outputs[res] && entries(r.inputs).every(([id]) => rates[id].net > 0));
+  const makes = (res: ResourceId) => producersOf(res).find((type) => open(type) && fed(type, res));
+  for (const res of needs) {
+    const type = makes(res);
+    if (type) return { type, res };
+  }
+  const fill = (res: ResourceId) => state.resources[res] / Math.max(1, capacity(state, res));
+  const rest = [...new Set(RECIPES.flatMap((r) => entries(r.outputs).map(([id]) => id)))].sort((a, b) => fill(a) - fill(b)).map(makes).find((type) => type !== undefined);
+  return rest ? { type: rest, res: null } : null;
+}
+
 /** Bis zu `limit` sinnvolle nächste Bauten: offene Aufgaben, Engpässe, dann das nächste Zeitalter. */
 export function advice(state: GameState, limit = 3): Advice[] {
   const out: Advice[] = [];
   const push = (type: BuildingTypeId | null | undefined, reason: string) => {
     if (type && out.length < limit && !out.some((a) => a.type === type) && isUnlocked(state, type) && countType(state, type) < maxCountOf(state, type)) out.push({ type, reason });
   };
+  const next = nextAge(state);
+  const idle = withoutWork(state);
+  /** Kosten, die kein volles Lager deckt: Warten hilft nicht, also zuerst den Lagerraum empfehlen. */
+  const makeRoom = (cost: Cost, reason: string) => {
+    const res = storageLimit(state, cost);
+    const plan = res && storagePlan(state, res);
+    if (!plan || plan.running) return;
+    if (plan.uid === undefined) return push(plan.type, reason);
+    if (out.length < limit && !out.some((a) => a.type === plan.type)) out.push({ type: plan.type, reason: `${reason}: ausbauen`, upgrade: plan.uid });
+  };
   const wants = (metric: string, target: number, reason: string) => {
+    if (metric === 'age') return next ? makeRoom(next.cost, `Mehr Lagerraum für „${next.name}“`) : undefined;
     const [head, kind, ...rest] = metric.split('.');
     const id = rest.join('.');
     if (head === 'building' && (kind === 'count' || kind === 'level') && id in BUILDING_MAP) {
@@ -268,7 +331,9 @@ export function advice(state: GameState, limit = 3): Advice[] {
       if (kind === 'count') { if (own.length < target) push(type, reason); return; }
       if (own.length === 0) return push(type, reason);
       const top = own.reduce((a, b) => (b.level > a.level ? b : a));
-      if (top.buildLeft <= 0 && out.length < limit && !out.some((a) => a.type === type)) out.push({ type, reason: `${reason}: auf Stufe ${top.level + 1} ausbauen`, upgrade: top.uid });
+      if (top.buildLeft > 0) return;
+      makeRoom(buildingCost(state, type, top.level + 1), `Mehr Lagerraum für: ${BUILDING_MAP[type].name}`);
+      if (out.length < limit && !out.some((a) => a.type === type)) out.push({ type, reason: `${reason}: auf Stufe ${top.level + 1} ausbauen`, upgrade: top.uid });
       return;
     }
     if (metric === 'pop' || metric === 'popCap' || (metric === 'building.total' && state.population.total >= popCap(state))) {
@@ -285,13 +350,27 @@ export function advice(state: GameState, limit = 3): Advice[] {
       if (!progress.objectives[i]?.done) wants(o.metric, active.targets[i] ?? o.target, `Aufgabe „${def.name}“`);
     });
   }
+  if (idle > 0) {
+    // Gesucht ist zuerst, was den Vorhaben der Aufgaben fehlt, dann, was das nächste Zeitalter kostet.
+    const plans = out.map((a) => buildingCost(state, a.type, a.upgrade === undefined ? 1 : (state.buildings.find((b) => b.uid === a.upgrade)?.level ?? 0) + 1));
+    const goals = activeQuests(state).flatMap(({ def, progress }) => def.objectives.filter((_, i) => !progress.objectives[i]?.done).map((o) => o.metric));
+    const wanted = goals.flatMap((m) => (/^counter\.(produced|gathered)\./.test(m) ? [m.split('.')[2] as ResourceId] : []));
+    const lacks = [...plans, next?.cost ?? {}].flatMap((cost) => missing(state, cost).map(([res]) => res));
+    const work = workplaceFor(state, [...wanted, ...lacks]);
+    const reason = `${de(idle)} Bewohner suchen Arbeit${work?.res ? `. Gefragt: ${RESOURCE_MAP[work.res].name}` : ''}`;
+    // Verlangt die Aufgabe ohnehin einen Betrieb, bleibt er vorn. Neuer Wohnraum stünde dagegen nur für noch mehr Arbeitslose.
+    const first = out[0];
+    const ahead = first && first.upgrade === undefined && BUILDING_MAP[first.type].workers ? 1 : 0;
+    if (work && !out.some((a) => a.type === work.type)) out.splice(ahead, 0, { type: work.type, reason });
+    out.length = Math.min(out.length, limit);
+  }
   const rates = computeRates(state);
   const stock = (res: ResourceId) => state.resources[res] / Math.max(1, capacity(state, res));
   if (rates.water.net < 0 && stock('water') < 0.5) push('well', 'Dein Wasser wird knapp');
   if (rates.food.net < 0 && stock('food') < 0.5) push('farm', 'Die Nahrung wird knapp');
-  if (state.population.total >= popCap(state) * 0.95) push(bestHome(state), 'Der Wohnraum wird eng');
-  const next = nextAge(state);
+  if (idle === 0 && state.population.total >= popCap(state) * 0.95) push(bestHome(state), 'Der Wohnraum wird eng');
   for (const r of next?.requirements ?? []) if (getMetric(state, r.metric) < r.min) wants(r.metric, r.min, `Für „${next!.name}“`);
+  wants('age', state.age + 1, '');
   if (state.age >= HAPPINESS.factorAge.religion && !state.buildings.some((b) => b.type === 'chapel')) push('chapel', 'Dein Volk sehnt sich nach einer Kapelle');
   return out;
 }
@@ -366,16 +445,7 @@ export function nextDirection(from: { x: number; y: number } | null, to: { x: nu
   return { x: Math.sign(dx), y: Math.sign(dy) };
 }
 
-// ───────────────────────────── Ausbau ─────────────────────────────
-
-/** Sperrgrund des Ausbaus mit Hinweis auf zu kleine Lager. */
-export function upgradeReason(state: GameState, b: Building): string | null {
-  const blocker = upgradeBlocker(state, b);
-  if (!blocker || b.buildLeft > 0) return blocker;
-  if (!blocker.startsWith('Es fehlt')) return blocker;
-  const small = exceedsCapacity(state, buildingCost(state, b.type, b.level + 1))[0];
-  return small ? `Dein Lager fasst nur ${short(capacity(state, small))} ${RESOURCE_MAP[small].name}. Erweitere es zuerst.` : blocker;
-}
+// ───────────────────────────── Zugehörige Bereiche ─────────────────────────────
 
 export interface Area { target: GotoTarget | 'happiness' | 'region'; label: string; icon: string }
 
@@ -403,6 +473,6 @@ export function areasOf(b: Pick<Building, 'type' | 'region'>): Area[] {
   const own = AREAS[b.type];
   if (own) return own;
   if (def.service) return [{ target: 'happiness', label: 'Zufriedenheit', icon: 'ui:happiness' }];
-  if (def.category === 'housing') return [{ target: 'population', label: 'Bevölkerung', icon: 'nav:population' }];
+  if (def.category === 'housing') return [{ target: 'population', label: 'Volk', icon: 'nav:population' }];
   return [];
 }

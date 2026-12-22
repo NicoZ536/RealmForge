@@ -6,6 +6,7 @@ import { TradeSheet } from '../economy/TradeSheet';
 import { AgeSheet } from '../sheets/AgeSheet';
 import { BuildSheet } from '../sheets/BuildSheet';
 import { BuildingSheet } from '../sheets/BuildingSheet';
+import { EffectsSheet } from '../sheets/EffectsSheet';
 import { GatherSheet } from '../sheets/GatherSheet';
 import { HappinessSheet } from '../sheets/HappinessSheet';
 import { KingdomSheet } from '../sheets/KingdomSheet';
@@ -23,7 +24,7 @@ import { WondersSheet } from '../sheets/WondersSheet';
 export type SheetProps<K extends SheetName> = SheetMap[K] & { onClose: () => void };
 
 const SHEETS: { [K in SheetName]: ComponentType<SheetProps<K>> } = {
-  age: AgeSheet, build: BuildSheet, building: BuildingSheet, gather: GatherSheet, happiness: HappinessSheet, kingdom: KingdomSheet, log: LogSheet,
+  age: AgeSheet, build: BuildSheet, building: BuildingSheet, effects: EffectsSheet, gather: GatherSheet, happiness: HappinessSheet, kingdom: KingdomSheet, log: LogSheet,
   prestige: PrestigeSheet, quests: QuestsSheet, region: RegionSheet, resource: ResourceSheet, route: RouteSheet, saves: SavesSheet, settings: SettingsSheet, tech: TechSheet, trade: TradeSheet, wonders: WondersSheet,
 };
 

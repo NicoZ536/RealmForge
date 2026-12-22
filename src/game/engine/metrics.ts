@@ -59,7 +59,7 @@ export function requirementText(r: Requirement): string {
   const { metric: key, min } = r;
   const n = min.toLocaleString('de-DE');
   const simple: Record<string, string> = {
-    age: `Zeitalter: ${AGES[min]?.name ?? min}`, level: `Königreichslevel ${n}`, pop: `${n} Einwohner`, popCap: `Wohnraum für ${n}`,
+    age: `Zeitalter: ${AGES[min]?.name ?? min}`, level: `Königreichslevel ${n}`, pop: `${n} Bewohner`, popCap: `Wohnraum für ${n}`,
     happiness: `Zufriedenheit ${n}`, security: `Sicherheit ${n}`, gold: `${n} Gold`, 'building.total': `${n} Gebäude`,
     'tech.total': min === 1 ? '1 Technologie' : `${n} Technologien`, 'region.claimed': min === 1 ? '1 erschlossene Region' : `${n} erschlossene Regionen`,
     'kingdom.treaties': min === 1 ? '1 Handelsvertrag' : `${n} Handelsverträge`, 'kingdom.alliances': min === 1 ? '1 Bündnis' : `${n} Bündnisse`, 'army.power': `Heeresstärke ${n}`,

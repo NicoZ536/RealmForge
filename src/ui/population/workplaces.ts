@@ -88,7 +88,7 @@ export function yieldOf(state: GameState, uid: number, outputs: ReadonlyMap<numb
 
 function serviceYield(state: GameState, b: Building): Yield | null {
   const def = BUILDING_MAP[b.type], staff = staffing(b);
-  if (def.service) return { icon: `happy:${def.service.factor}`, text: `Für ${short(scaled(def.service.coverage, b.level) * staff)} Bürger`, verdict: 'good' };
+  if (def.service) return { icon: `happy:${def.service.factor}`, text: `Für ${short(scaled(def.service.coverage, b.level) * staff)} Bewohner`, verdict: 'good' };
   if (def.security) return { icon: 'ui:security', text: `+${short(scaled(def.security, b.level) * staff)} Sicherheit`, verdict: 'good' };
   if (def.researchSpeed) return { icon: 'nav:research', text: `+${Math.round(scaled(def.researchSpeed, b.level) * staff * 100)} % Forschung`, verdict: 'good' };
   if (def.goldIncome) return { icon: 'res:gold', text: `${rate(scaled(def.goldIncome, b.level) * staff * (1 + mod(state, 'prod.res.gold')))}/min`, verdict: 'good' };
@@ -107,7 +107,7 @@ export function mainOutputs(rates: Rates): Map<number, { res: ResourceId; perMin
   return out;
 }
 
-/** Besetzt die offenen Stellen einer Gruppe reihum mit freien Bürgern. */
+/** Besetzt die offenen Stellen einer Gruppe reihum mit freien Bewohnern. */
 export function staffAll(state: GameState, uids: readonly number[]): ActionResult<number> {
   if (freeCitizens(state) === 0) return { ok: false, error: 'Keine freien Bewohner' };
   let placed = 0;

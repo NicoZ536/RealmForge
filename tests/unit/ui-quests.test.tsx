@@ -2,6 +2,7 @@
 import { act as flush, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ACHIEVEMENTS } from '@/game/data/achievements';
+import { BUILDING_MAP, BUILDINGS } from '@/game/data/buildings';
 import { MAIN_QUESTS, QUEST_MAP, QUESTS } from '@/game/data/quests';
 import { WONDER_IDS, WONDER_MAP } from '@/game/data/wonders';
 import { touch } from '@/game/engine/derived';
@@ -10,22 +11,31 @@ import { createGame } from '@/game/engine/state';
 import { spawnEvent } from '@/game/systems/events';
 import { questProgress, questReward, refreshChallenges } from '@/game/systems/quests';
 import { wonderStageCost, wonderStageDuration } from '@/game/systems/wonders';
-import type { GameState } from '@/game/types';
+import type { Building, BuildingTypeId, GameState, ResourceId } from '@/game/types';
 import { hasIcon } from '@/gfx/icons';
 import { game, ui } from '@/store';
 import { session } from '@/store/session';
 import { EventDialog } from '@/ui/dialogs/EventDialog';
+import { producersOf } from '@/ui/kingdom/logic';
 import {
-  ACHIEVEMENT_GROUPS, achievementText, claimAll, costText, isWasteful, metricIcon, questJump, readyCounts, rewardLoss, UNGROUPED, untilNextDay, untilNextWeek,
+  ACHIEVEMENT_GROUPS, achievementText, claimAll, costText, isWasteful, metricIcon, metricJump, questJump, readyCounts, rewardLoss, UNGROUPED, untilNextDay, untilNextWeek,
 } from '@/ui/quests/logic';
 import { QuestsSheet } from '@/ui/sheets/QuestsSheet';
 import { WondersSheet } from '@/ui/sheets/WondersSheet';
+import { makeDemo } from '../support/demo';
 import { crispScale } from '@/ui/wonders/WonderScene';
 import { defaultWonder, siteConditions, stageCost, stageDuration, storageGaps, wonderEffects } from '@/ui/wonders/logic';
 
 const fresh = (): GameState => createGame({ kingdomName: 'Test', rulerName: 'Test', seed: 7, now: 0 });
 const quest = (id: string) => ({ id, start: QUEST_MAP[id]!.objectives.map(() => 0), targets: [] });
 const jumpOf = (state: GameState, id: string) => questJump(state, QUEST_MAP[id]!, questProgress(state, quest(id)));
+
+const add = (state: GameState, type: BuildingTypeId): Building => {
+  const b: Building = { ...structuredClone(state.buildings[0]!), uid: state.nextId++, type, level: 1, buildLeft: 0, recipe: BUILDING_MAP[type].recipes?.[0] ?? null };
+  state.buildings.push(b);
+  touch(state);
+  return b;
+};
 
 describe('Symbole und Gruppen', () => {
   it('kennt für jede Aufgabe und Errungenschaft ein vorhandenes Symbol', () => {
@@ -52,11 +62,42 @@ describe('Hinführung', () => {
     const s = fresh();
     const hall = s.buildings.find((b) => b.type === 'townhall')!;
     expect(jumpOf(s, 'm_first_wood').sheet).toEqual({ name: 'gather', params: { id: 'wood' } });
-    expect(jumpOf(s, 'm_lumberjack')).toMatchObject({ target: 'build', sheet: { name: 'build', params: { category: 'production' } } });
+    expect(jumpOf(s, 'm_lumberjack')).toMatchObject({ target: 'build', sheet: { name: 'build', params: { type: 'lumberjack' } } });
     expect(jumpOf(s, 'm_townhall2').sheet).toEqual({ name: 'building', params: { uid: hall.uid } });
     expect(jumpOf(s, 'm_stewardship').sheet).toEqual({ name: 'tech', params: { tech: 'stewardship' } });
-    // Kein genaueres Ziel bekannt: das Ziel aus den Daten gilt.
-    expect(jumpOf(s, 'm_workers')).toMatchObject({ target: 'workers' });
+    // Ein Betrieb für die gefragte Ware fehlt noch: erst bauen, dann dorthin.
+    expect(jumpOf(s, 'm_workers').sheet).toEqual({ name: 'build', params: { type: 'lumberjack' } });
+    const camp = add(s, 'lumberjack');
+    expect(jumpOf(s, 'm_workers').sheet).toEqual({ name: 'building', params: { uid: camp.uid } });
+  });
+
+  it('führt bei Herstellungs-, Fest- und Ausbildungszielen zur Handlung statt ins Baumenü', () => {
+    const s = makeDemo(fresh(), 6);
+    for (const { id: type, region } of BUILDINGS) if (!region && !s.buildings.some((b) => b.type === type)) add(s, type);
+    let checked = 0;
+    for (const q of QUESTS) for (const { metric } of q.objectives) {
+      if (/^(building|tech|pop|popCap)/.test(metric)) continue;
+      const jump = metricJump(s, metric) ?? { target: q.goto };
+      expect(['build', 'research'], `${q.id}: ${metric}`).not.toContain(jump.target);
+      if (metric.startsWith('counter.produced.')) {
+        const { sheet } = metricJump(s, metric)!;
+        const made = s.buildings.find((b) => sheet?.name === 'building' && b.uid === sheet.params.uid)!;
+        expect(producersOf(metric.slice('counter.produced.'.length) as ResourceId), q.id).toContain(made.type);
+        checked++;
+      }
+    }
+    expect(checked).toBeGreaterThan(5);
+  });
+
+  it('bevorzugt den Betrieb, um den es der Aufgabe geht, und zeigt das Volksfest', () => {
+    const s = fresh();
+    const mill = add(s, 'sawmill');
+    const def = QUEST_MAP.m_sawmill!;
+    const progress = questProgress(s, quest('m_sawmill'));
+    progress.objectives.forEach((o, i) => { o.done = def.objectives[i]!.metric.startsWith('building.'); });
+    expect(questJump(s, def, progress).sheet).toEqual({ name: 'building', params: { uid: mill.uid } });
+    expect(metricJump(s, 'counter.festivals')).toMatchObject({ target: 'population', tab: 'overview', params: { focus: 'festival' } });
+    expect(metricJump(s, 'counter.trained')).toMatchObject({ target: 'population', tab: 'professions' });
   });
 
   it('führt nach dem ersten erfüllten Ziel zum nächsten', () => {
@@ -192,6 +233,28 @@ describe('Oberfläche', () => {
     screen.getByText('Folgen');
     fireEvent.click(screen.getByText('Weiter'));
     expect(onClose).toHaveBeenCalled();
+  });
+
+  it('zeigt einen Pfeil, solange unter dem Rand noch Entscheidungen liegen', () => {
+    let report: (list: { isIntersecting: boolean }[]) => void = () => {};
+    vi.stubGlobal('IntersectionObserver', class { constructor(cb: typeof report) { report = cb; } observe() {} disconnect() {} });
+    render(<EventDialog uid={spawnEvent(state, 'new_settlers')!} onClose={() => {}} />);
+    expect(screen.queryByRole('button', { name: /Weitere Entscheidungen/ })).toBeNull();
+    flush(() => report([{ isIntersecting: false }]));
+    screen.getByRole('button', { name: /Weitere Entscheidungen/ });
+    flush(() => report([{ isIntersecting: true }]));
+    expect(screen.queryByRole('button', { name: /Weitere Entscheidungen/ })).toBeNull();
+  });
+
+  it('beugt „passt“ nach der Menge, die noch ins Lager geht', () => {
+    const uid = spawnEvent(state, 'new_settlers')!;
+    state.resources.gold = capacity(state, 'gold') - 1;
+    const { unmount } = render(<EventDialog uid={uid} onClose={() => {}} />);
+    screen.getByText(/nur 1 passt ins Lager/);
+    unmount();
+    state.resources.gold = capacity(state, 'gold') - 2;
+    render(<EventDialog uid={uid} onClose={() => {}} />);
+    screen.getByText(/nur 2 passen ins Lager/);
   });
 
   it('schließt sich, wenn das Ereignis schon vorüber ist', () => {

@@ -148,7 +148,7 @@ export interface Strategy {
   noTaps?: boolean;
   /** Fast die ganze Sitzung über sammeln. */
   heavyTaps?: boolean;
-  /** Keine Expeditionen. */
+  /** Keine Feldzüge. */
   noExpeditions?: boolean;
 }
 
@@ -564,7 +564,7 @@ class Bot {
     if (B.countType(s, 'wonder') === 0) return this.build('wonder');
     if (!s.buildings.some((b) => b.type === 'wonder' && b.level > 0)) return this.wait('Bauzeit: Weltwunder');
     if (activeWonder(s)) return this.wait('Bauzeit: Wunderetappe');
-    const best = WONDER_IDS.filter((id) => { const b = wonderBlocker(s, id); return b === null || b.startsWith('Es fehlt'); })
+    const best = WONDER_IDS.filter((id) => { const b = wonderBlocker(s, id); return b === null || b.startsWith('Es fehlt') || b.includes(' fasst nur '); })
       .sort((a, b) => costValue(wonderStageCost(s, a) ?? {}) - costValue(wonderStageCost(s, b) ?? {}))[0];
     if (best) this.wish(`wonder:${best}`, wonderStageCost(s, best) ?? {}, (g) => startWonderStage(g, best));
   }

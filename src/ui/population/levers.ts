@@ -52,7 +52,7 @@ function buildingLevers(state: GameState, defs: readonly BuildingDef[], power: (
     const free = freeCitizens(state);
     out.push({
       id: 'staff', icon: ICONS(understaffed.type), text: `${BUILDING_MAP[understaffed.type].name} voll besetzen`,
-      detail: `${open === 1 ? '1 Stelle' : `${n(open)} Stellen`} unbesetzt, ${free > 0 ? `${n(free)} Bürger frei` : 'aber niemand ist frei'}`,
+      detail: `${open === 1 ? '1 Stelle' : `${n(open)} Stellen`} unbesetzt, ${free > 0 ? `${n(free)} Bewohner frei` : 'aber niemand ist frei'}`,
       gain: worth(lacking.reduce((s, b) => s + missing(b), 0)), action: { kind: 'workers' },
     });
   }
@@ -96,7 +96,7 @@ export function leversFor(state: GameState, factor: Factor): Lever[] {
   switch (id) {
     case 'religion': case 'entertainment': case 'health':
       if (left < 0.05) return [];
-      return buildingLevers(state, SERVICES(id), (d, level) => scaled(d.service?.coverage, level), linear(pop), (v) => `Für ${n(v)} weitere Bürger, wenn voll besetzt`);
+      return buildingLevers(state, SERVICES(id), (d, level) => scaled(d.service?.coverage, level), linear(pop), (v) => `Für ${n(v)} weitere Bewohner, wenn voll besetzt`);
     case 'security':
       if (left < 0.05) return [];
       return buildingLevers(state, GUARDS, (d, level) => scaled(d.security, level), linear(pop * HAPPINESS.securityPerPop), (v) => `+${n(v)} Sicherheit, wenn voll besetzt`);
@@ -107,7 +107,7 @@ export function leversFor(state: GameState, factor: Factor): Lever[] {
         const crowd = pop / (popCap + added), { max, min } = HAPPINESS.range.housing;
         return (crowd <= 0.9 ? max : crowd <= 1 ? max * (1 - (crowd - 0.9) * 10) : min) - (factor.value - (factor.max - max));
       };
-      return buildingLevers(state, HOMES, (d, level) => scaled(d.housing, level) * (1 + mod(state, 'pop.cap')), worth, (v) => `Wohnraum für ${n(v)} weitere Bürger`);
+      return buildingLevers(state, HOMES, (d, level) => scaled(d.housing, level) * (1 + mod(state, 'pop.cap')), worth, (v) => `Wohnraum für ${n(v)} weitere Bewohner`);
     }
     case 'taxes':
       if (state.economy.tax === 0) return [];
@@ -165,7 +165,7 @@ function workLevers(state: GameState, left: number): Lever[] {
   if (pop > 15 && open / pop > HAPPINESS.idleShare) {
     const target = Math.ceil(open - pop * HAPPINESS.idleShare);
     out.push({
-      id: 'idle', icon: 'ui:population', text: `${n(target)} Bürgern Arbeit geben`, detail: 'Viele sind frei, obwohl Betriebe Hände suchen', gain: Math.min(left, 3),
+      id: 'idle', icon: 'ui:population', text: `${n(target)} Bewohnern Arbeit geben`, detail: 'Viele sind frei, obwohl Betriebe Hände suchen', gain: Math.min(left, 3),
       action: { kind: 'workers' },
     });
   }

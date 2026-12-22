@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import type { PixelRaster } from '../../../gfx/pixel';
 import { context, createCanvas, pixelsToCanvas } from '../../../gfx/sprites';
-import { useSettings } from '../../../store';
+import { calm } from '../../kit';
 import { CHIMNEYS, MOODS, RIVER, TITLE_H, TITLE_W, dayPart, paintTitle, type DayPart, type TitleLayers } from './paint';
 import styles from './title.module.css';
 
@@ -111,15 +111,13 @@ function fireflies(ctx: CanvasRenderingContext2D, t: number): void {
 /** Lebendiges Titelbild. Es entsteht in kleinen Schritten nach dem ersten Bildaufbau und blendet dann ein. */
 export function TitleScene() {
   const ref = useRef<HTMLCanvasElement>(null);
-  const calm = useSettings((s) => s.reducedMotion);
   const part = dayPart();
 
   useEffect(() => {
     const canvas = ref.current;
     if (!canvas) return undefined;
     const buffer = createCanvas(TITLE_W, TITLE_H), art = context(buffer, { alpha: false }), ctx = context(canvas, { alpha: false });
-    const still = calm || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
-    let frame = 0, last = 0;
+    let frame = 0, last = 0, resting = false;
     const show = (now: number): void => {
       if (!ready) return;
       draw(art, ready, now / 1000);
@@ -127,16 +125,18 @@ export function TitleScene() {
       canvas.dataset.ready = 'true';
     };
     const loop = (now: number): void => {
-      if (now - last >= FRAME_MS) {
+      // „Weniger Bewegung“ kann jederzeit ein- oder ausgeschaltet werden: Dann steht ein festes Bild.
+      if (calm()) {
+        if (!resting) show(40_000);
+        resting = true;
+      } else if (now - last >= FRAME_MS) {
+        resting = false;
         last = now;
         show(now);
       }
       frame = requestAnimationFrame(loop);
     };
-    const run = (): void => {
-      if (still) show(40_000);
-      else frame = requestAnimationFrame(loop);
-    };
+    const run = (): void => { frame = requestAnimationFrame(loop); };
     if (ready?.part === part) run();
     else {
       const steps = paintTitle(part);
@@ -156,7 +156,7 @@ export function TitleScene() {
       frame = requestAnimationFrame(build);
     }
     return () => cancelAnimationFrame(frame);
-  }, [calm, part]);
+  }, [part]);
 
   return (
     <div className={styles.scene} data-part={part} aria-hidden>

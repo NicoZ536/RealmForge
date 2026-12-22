@@ -13,6 +13,11 @@ export interface StoreTx {
   getAll<T>(store: StoreName): Promise<T[]>;
   put(store: StoreName, key: StoreKey, value: unknown): Promise<void>;
   remove(store: StoreName, key: StoreKey): Promise<void>;
+  /**
+   * Schließt sofort ab, statt auf die Antworten zu warten; danach ist kein Zugriff mehr möglich. So hält eine
+   * Seite, die gleich eingefroren wird, keine offene Transaktion fest. Verlässlich ist das beim Neuladen nicht (→ journal.ts).
+   */
+  commit(): void;
 }
 
 const DB_NAME = 'realmforge';
@@ -83,8 +88,10 @@ async function runIdb<T>(tx: IDBTransaction, work: (tx: StoreTx) => Promise<T>):
     result = await work({
       get: <V>(store: StoreName, key: StoreKey) => settle(tx.objectStore(store).get(key) as IDBRequest<V | undefined>),
       getAll: <V>(store: StoreName) => settle(tx.objectStore(store).getAll() as IDBRequest<V[]>),
-      put: async (store, key, value) => { await settle(tx.objectStore(store).put(value, key)); },
-      remove: async (store, key) => { await settle(tx.objectStore(store).delete(key)); },
+      put: (store, key, value) => settle(tx.objectStore(store).put(value, key)).then(() => undefined),
+      remove: (store, key) => settle(tx.objectStore(store).delete(key)),
+      // Safari vor Version 15 kennt commit() nicht; dort schließt sich die Transaktion von selbst.
+      commit: () => tx.commit?.(),
     });
   } catch (error) {
     try { tx.abort(); } catch { /* bereits beendet */ }
@@ -106,6 +113,7 @@ function runMemory<T>(data: Map<StoreName, Map<StoreKey, unknown>>, work: (tx: S
       getAll: async <V>(store: StoreName) => [...at(store).values()] as V[],
       put: async (store, key, value) => { at(store).set(key, structuredClone(value)); },
       remove: async (store, key) => { at(store).delete(key); },
+      commit: () => undefined,
     });
     for (const [name, content] of draft) data.set(name, content);
     return result;
@@ -151,18 +159,33 @@ export async function withStores<T>(stores: readonly StoreName[], mode: IDBTrans
   }
 }
 
-/** Öffnet die Datenbank; ohne nutzbares IndexedDB wird im Arbeitsspeicher weitergespielt. Rückgabe: dauerhaft? */
+/** Hier gibt es grundsätzlich keinen Gerätespeicher (privater Modus, gesperrte Websitedaten); alles andere kann vorübergehen. */
+const isForbidden = (error: unknown): boolean => ['SecurityError', 'InvalidStateError', 'NotSupportedError'].includes(nameOf(error));
+
+/**
+ * Öffnet die Datenbank. Rückgabe: dauerhaft? Ohne nutzbares IndexedDB wird im Arbeitsspeicher gespielt.
+ * Wirft 'unavailable', wenn der Speicher nur gerade nicht antwortet: Darin können Reiche liegen, die der
+ * Spieler sonst für gelöscht hielte. Dann erneut versuchen oder bewusst `keepInMemory()` wählen.
+ */
 export async function initDb(): Promise<boolean> {
   if (memory) return false;
-  try {
-    if (typeof indexedDB === 'undefined') throw new Error('IndexedDB fehlt');
-    await connect();
-    return true;
-  } catch (error) {
-    console.warn('[Speicher] IndexedDB nicht verfügbar, sichere nur im Arbeitsspeicher', error);
-    memory = new Map();
-    return false;
+  if (globalThis.indexedDB) {
+    try {
+      await connect();
+      return true;
+    } catch (error) {
+      if (!isForbidden(error)) throw translate(error);
+      console.warn('[Speicher] IndexedDB gesperrt', error);
+    }
   }
+  console.warn('[Speicher] sichere nur im Arbeitsspeicher');
+  keepInMemory();
+  return false;
+}
+
+/** Sichert ab jetzt nur noch im Arbeitsspeicher. */
+export function keepInMemory(): void {
+  memory ??= new Map();
 }
 
 /** Trennt die Verbindung und vergisst den Arbeitsspeicher (Tests, Neustart). */

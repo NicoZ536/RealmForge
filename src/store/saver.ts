@@ -4,7 +4,13 @@ import { toStorageError, type StorageError } from '../services/errors';
 
 interface Job { slot: SlotId; snapshot: Snapshot; options: SaveOptions; done: ((ok: boolean) => void)[] }
 
-export interface SaverEvents { started(): void; saved(meta: SlotMeta): void; failed(error: StorageError): void }
+export interface SaverEvents {
+  started(): void;
+  saved(meta: SlotMeta): void;
+  failed(error: StorageError): void;
+  /** Der Platz ist verschwunden. Wahr = das Reich gehört noch hierher und legt ihn neu an. */
+  mayReclaim(slot: SlotId): boolean;
+}
 
 export function createSaver(events: SaverEvents) {
   let waiting: Job | null = null;
@@ -16,7 +22,9 @@ export function createSaver(events: SaverEvents) {
       events.saved(await saveSnapshot(job.slot, job.snapshot, job.options));
       return true;
     } catch (error) {
-      events.failed(toStorageError(error));
+      const known = toStorageError(error);
+      if (known.code === 'missing' && !job.options.claim && events.mayReclaim(job.slot)) return write({ ...job, options: { ...job.options, claim: true } });
+      events.failed(known);
       return false;
     }
   }

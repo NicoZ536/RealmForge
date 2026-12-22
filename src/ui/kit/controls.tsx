@@ -131,8 +131,10 @@ export interface TabItem<T extends string> { id: T; label: string; icon?: string
 
 export function Tabs<T extends string>({ items, value, onChange }: { items: TabItem<T>[]; value: T; onChange: (id: T) => void }) {
   const ref = useRef<HTMLDivElement>(null);
+  // Nur die Leiste selbst rollt: scrollIntoView verschöbe auch die Bühne und ließe sie versetzt stehen.
   useEffect(() => {
-    ref.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
+    const strip = ref.current, tab = strip?.querySelector<HTMLElement>('[aria-selected="true"]');
+    if (strip && tab) strip.scrollLeft = tab.offsetLeft - (strip.clientWidth - tab.offsetWidth) / 2;
   }, [value]);
   return (
     <div className="k-tabs" role="tablist" ref={ref}>

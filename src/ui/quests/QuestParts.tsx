@@ -49,6 +49,10 @@ const isSingle = (cost: Cost): boolean => Object.values(cost).reduce((sum, n) =>
 
 export function runJump(jump: Jump): void {
   const route = ROUTES[jump.target];
+  if (!jump.sheet && (jump.tab || jump.params)) {
+    openScreen(route.screen, jump.tab ?? route.tab, jump.params);
+    return;
+  }
   if (!jump.sheet) {
     // Zeitalter, Dynastie und Weltwunder öffnen sich über den Aufgaben; alles andere räumt sie weg.
     goto(jump.target);

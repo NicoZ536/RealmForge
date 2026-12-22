@@ -1,29 +1,11 @@
-import { useEffect, useState } from 'react';
 import { BUILDING_MAP } from '../../game/data/buildings';
 import type { BuildingTypeId, WonderId } from '../../game/types';
 import { constructionModel, modelFor, visualTier } from '../../gfx/models/index';
 import { WONDER_MODELS } from '../../gfx/models/wonders';
 import { rasterUrl } from '../../gfx/icons/url';
-import { crop, noise, wave, type PixelRaster } from '../../gfx/pixel';
+import { crop, noise, wave } from '../../gfx/pixel';
 import { rasterize } from '../../gfx/raster';
-
-interface Picture { url: string; width: number; height: number }
-const pictures = new Map<string, Picture>();
-const waiting = new Map<string, { make: () => PixelRaster; done: Set<() => void> }>();
-let timer: ReturnType<typeof setTimeout> | null = null;
-
-/** Zeichnet je Takt ein Bild, damit Blätter sofort aufgehen und das Tippen flüssig bleibt. */
-function work(): void {
-  timer = null;
-  const next = waiting.entries().next().value;
-  if (!next) return;
-  const [key, { make, done }] = next;
-  waiting.delete(key);
-  const raster = make();
-  pictures.set(key, { url: rasterUrl(raster), width: raster.width, height: raster.height });
-  for (const notify of done) notify();
-  if (waiting.size > 0) timer = setTimeout(work, 0);
-}
+import { usePicture } from '../kit/pictures';
 
 const STEPS = 8;
 
@@ -38,26 +20,11 @@ export function BuildingSprite({ type, level = 1, progress, uid = 0, wonder, wid
   const step = progress === undefined ? -1 : Math.min(STEPS - 1, Math.floor(progress * STEPS));
   const wonderId = wonder && wonder.stage > 0 ? wonder.id : null, wonderStage = wonder?.stage ?? 0;
   const key = `${type}|${wonderId ? `${wonderId}${wonderStage}` : tier}|${variant}|${step}|${shadow}`;
-  const [, refresh] = useState(0);
-  const picture = pictures.get(key);
-
-  useEffect(() => {
-    if (pictures.has(key)) return undefined;
-    const notify = () => refresh((n) => n + 1);
-    let job = waiting.get(key);
-    if (!job) {
-      const make = () => {
-        const model = step >= 0 ? constructionModel(type, 0, step / (STEPS - 1), variant)
-          : (wonderId && WONDER_MODELS[wonderId]?.(wonderStage)) || modelFor(type).build({ tier, frame: 0, variant });
-        return crop(rasterize(model, { shadow }));
-      };
-      waiting.set(key, (job = { make, done: new Set() }));
-    }
-    const { done } = job;
-    done.add(notify);
-    timer ??= setTimeout(work, 0);
-    return () => { done.delete(notify); };
-  }, [key, type, tier, variant, step, shadow, wonderId, wonderStage]);
+  const picture = usePicture(key, () => {
+    const model = step >= 0 ? constructionModel(type, 0, step / (STEPS - 1), variant)
+      : (wonderId && WONDER_MODELS[wonderId]?.(wonderStage)) || modelFor(type).build({ tier, frame: 0, variant });
+    return crop(rasterize(model, { shadow }));
+  });
 
   if (!picture) return <span aria-hidden style={{ display: 'block', width, height, flex: 'none' }} />;
   const ratio = typeof devicePixelRatio === 'number' && devicePixelRatio > 0 ? devicePixelRatio : 1;

@@ -4,6 +4,7 @@ import { defineConfig } from '@playwright/test';
 export default defineConfig({
   testDir: 'tests/e2e',
   timeout: 60_000,
+  expect: { timeout: 10_000 },
   fullyParallel: true,
   workers: process.env.CI ? 2 : 3,
   retries: process.env.CI ? 1 : 0,
@@ -16,8 +17,13 @@ export default defineConfig({
     hasTouch: true,
     locale: 'de-DE',
     serviceWorkers: 'block',
-    launchOptions: process.env.CI ? {} : { executablePath: '/opt/pw-browsers/chromium' },
+    actionTimeout: 15_000,
   },
+  projects: [
+    { name: 'iphone' },
+    // Kleinste unterstützte Bauart; nur die mit @kern markierten Abläufe.
+    { name: 'iphone-se', grep: /@kern/, use: { viewport: { width: 375, height: 667 } } },
+  ],
   webServer: {
     // Unterpfad wie auf GitHub Pages, damit relative Pfade mitgeprüft werden.
     command: 'npx vite preview --port 4173 --strictPort --base /RealmForge/',

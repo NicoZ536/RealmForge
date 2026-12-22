@@ -197,6 +197,16 @@ describe('Symbole und Bilder', () => {
 
 /** Bedingungen dürfen nie mehr verlangen, als das Spiel hergibt. */
 describe('Erfüllbarkeit', () => {
+  it('jedes Zeitalter bringt neue Bauten, Waren, Rezepte und Technologien', () => {
+    for (const { index, name } of AGES) {
+      const works = BUILDINGS.filter((b) => b.age === index && !b.region && b.category !== 'decor');
+      expect(works.length, name).toBeGreaterThan(index === 0 ? 3 : 1);
+      expect(RECIPES.some((r) => Math.max(r.age, BUILDING_MAP[r.building].age) === index), `${name}: Rezept`).toBe(true);
+      expect(RESOURCES.some((r) => r.age === index), `${name}: Ware`).toBe(true);
+      if (index > 0) expect(TECHS.some((t) => t.age === index), `${name}: Technologie`).toBe(true);
+    }
+  });
+
   it('Gebäudestufen und Anzahlen in Bedingungen und Zielen liegen im erlaubten Rahmen', () => {
     const list: { owner: string; r: Requirement }[] = [
       ...QUESTS.flatMap((q) => [...(q.requires ?? []), ...q.objectives.map((o) => ({ metric: o.metric, min: o.target }))].map((r) => ({ owner: q.id, r }))),

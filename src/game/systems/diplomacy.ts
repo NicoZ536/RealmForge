@@ -117,7 +117,7 @@ export function sendGift(state: GameState, id: KingdomId, res: ResourceId, amoun
   if (!canAfford(state, cost)) return fail(missingText(state, cost));
   const preview = previewGift(state, id, res, amount);
   if (preview.gain < Math.min(GIFT.minGain, 100 - state.kingdoms[id].relation)) return fail('So ein kümmerliches Geschenk wäre eine Beleidigung');
-  spend(state, cost);
+  spend(state, cost, 'diplomacy');
   changeRelation(state, id, preview.gain);
   state.kingdoms[id].giftReadyAt = state.time + GIFT.cooldown;
   count(state, 'gifts');
@@ -145,7 +145,7 @@ export function treatyBlocker(state: GameState, id: KingdomId): string | null {
 export function signTreaty(state: GameState, id: KingdomId): ActionResult {
   const blocked = treatyBlocker(state, id);
   if (blocked) return fail(blocked);
-  spend(state, treatyCost(state, id));
+  spend(state, treatyCost(state, id), 'diplomacy');
   state.kingdoms[id].treaty = true;
   touch(state);
   count(state, 'treaties');
@@ -171,7 +171,7 @@ export function allianceBlocker(state: GameState, id: KingdomId): string | null 
 export function formAlliance(state: GameState, id: KingdomId): ActionResult {
   const blocked = allianceBlocker(state, id);
   if (blocked) return fail(blocked);
-  spend(state, allianceCost(state, id));
+  spend(state, allianceCost(state, id), 'diplomacy');
   state.kingdoms[id].alliance = true;
   touch(state);
   count(state, 'alliances');
@@ -208,7 +208,7 @@ export function missionBlocker(state: GameState, id: KingdomId, type: MissionTyp
 export function startMission(state: GameState, id: KingdomId, type: MissionType): ActionResult {
   const blocked = missionBlocker(state, id, type);
   if (blocked) return fail(blocked);
-  spend(state, missionCost(state, type));
+  spend(state, missionCost(state, type), 'diplomacy');
   state.kingdoms[id].mission = { type, left: MISSION_MAP[type].duration };
   return done;
 }
@@ -276,7 +276,7 @@ export function payDemand(state: GameState, id: KingdomId): ActionResult {
   if (!kingdom.conflict) return fail('Es liegt keine Forderung vor');
   if (kingdom.mission?.type === 'mediation') return fail('Deine Unterhändler sind bereits am Werk');
   if (!canAfford(state, kingdom.conflict.demand)) return fail(missingText(state, kingdom.conflict.demand));
-  spend(state, kingdom.conflict.demand);
+  spend(state, kingdom.conflict.demand, 'diplomacy');
   kingdom.conflict = null;
   calm(state);
   changeRelation(state, id, CONFLICT.payGain * gainFactor(state));
@@ -299,7 +299,7 @@ function faceOff(state: GameState, id: KingdomId): ConflictForecast {
     reward(state, DIPLOMACY.xp.conflict);
   } else {
     const taken: Cost = {};
-    for (const [res, amount] of entries(forecast.losses)) taken[res] = drain(state, res, amount);
+    for (const [res, amount] of entries(forecast.losses)) taken[res] = drain(state, res, amount, 'raid');
     changeRelation(state, id, CONFLICT.loseGain);
     count(state, 'conflicts.lost');
     const list = rewardText(taken);

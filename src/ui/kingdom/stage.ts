@@ -4,8 +4,9 @@ import { gather } from '../../game/systems/gathering';
 import { AGES } from '../../game/data/ages';
 import { GATHER_MAP } from '../../game/data/gathering';
 import type { ActionResult, GatherId } from '../../game/types';
-import { act, audio, game, settings } from '../../store';
+import { act, audio, game } from '../../store';
 import { short } from '../../utils/format';
+import { calm } from '../kit/motion';
 
 export const stage: {
   scene: KingdomScene | null;
@@ -44,7 +45,6 @@ export function gatherAt(id: GatherId, at: ScreenPoint, splinters: boolean): Act
   return result;
 }
 
-const calm = (): boolean => settings.get().reducedMotion || (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches);
 
 /** Kurzer Ausschlag eines Bedienelements, ohne auf das nächste Zeichnen zu warten. */
 export function kick(el: Element | null | undefined, strong = false): void {

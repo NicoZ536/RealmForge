@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import type { RegionId, TroopId } from '../../game/types';
 import { H, W } from '../../gfx/illustrations/kit';
+import { calm } from '../kit/motion';
 import { FIGURE_H, FIGURE_W, FOOT_X, FOOT_Y, trooper, type Pose, type Team } from './figures';
 import { regionScene } from './scenes';
 import css from './map.module.css';
@@ -17,8 +18,6 @@ export interface BattleCast {
 /** Ablauf in Sekunden: Aufmarsch, Ansturm, Handgemenge, Ausgang. */
 const T = { march: 0.9, charge: 1.6, clash: 3.2, end: 4.2 } as const;
 const TICK = 80;
-
-const calm = (): boolean => document.documentElement.classList.contains('reduced-motion') || matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const frames = new Map<string, HTMLCanvasElement>();
 function frame(id: TroopId, team: Team, pose: Pose): HTMLCanvasElement {

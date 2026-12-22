@@ -142,7 +142,7 @@ function describe(state: GameState, def: EventDef, o: EventOutcome): EventGain |
     }
     case 'population': {
       const n = peopleAmount(state, def, o.amount);
-      return n === 0 ? noRoom(o.amount) : { icon: 'ui:population', text: `${signed(n)} Einwohner`, tone: toneOf(n) };
+      return n === 0 ? noRoom(o.amount) : { icon: 'ui:population', text: `${signed(n)} Bewohner`, tone: toneOf(n) };
     }
     case 'happiness':
       return { icon: 'ui:happiness', text: `${signed(o.amount)} Zufriedenheit (${minutesText(EVENT.moodDuration)})`, tone: toneOf(o.amount) };
@@ -164,7 +164,7 @@ function apply(state: GameState, def: EventDef, o: EventOutcome): EventGain | nu
   switch (o.kind) {
     case 'resource': {
       const planned = outcomeAmount(state, def, o);
-      const n = planned >= 0 ? gain(state, o.res, planned) : -drain(state, o.res, -planned);
+      const n = planned >= 0 ? gain(state, o.res, planned, 'event') : -drain(state, o.res, -planned, 'event');
       if (planned > 0 && n < 1) return { icon: `res:${o.res}`, text: `${RESOURCE_MAP[o.res].name}: Lager voll`, tone: 'neutral' };
       return Math.abs(n) < 0.5 ? null : { icon: `res:${o.res}`, text: `${signed(n)} ${RESOURCE_MAP[o.res].name}`, tone: toneOf(n) };
     }
@@ -177,7 +177,7 @@ function apply(state: GameState, def: EventDef, o: EventOutcome): EventGain | nu
       const before = state.population.total;
       changePopulation(state, peopleAmount(state, def, o.amount));
       const n = state.population.total - before;
-      return n === 0 ? noRoom(o.amount) : { icon: 'ui:population', text: `${signed(n)} Einwohner`, tone: toneOf(n) };
+      return n === 0 ? noRoom(o.amount) : { icon: 'ui:population', text: `${signed(n)} Bewohner`, tone: toneOf(n) };
     }
     case 'happiness': {
       const info = describe(state, def, o);
@@ -200,7 +200,8 @@ function apply(state: GameState, def: EventDef, o: EventOutcome): EventGain | nu
       return n === 0 ? null : { icon: `crest:${id}`, text: `${signed(n)} Beziehung zu ${KINGDOM_MAP[id].name}`, tone: toneOf(n) };
     }
     case 'marketShift': {
-      shiftMarket(state, o.res, o.demand, def.name);
+      // Je Ware ein eigener Name, denn gleichnamige Effekte ersetzen einander.
+      shiftMarket(state, o.res, o.demand, `${def.name}: ${RESOURCE_MAP[o.res].name}`);
       return describe(state, def, o);
     }
     case 'counter':
@@ -270,7 +271,7 @@ export function resolveEvent(state: GameState, uid: number, choiceIndex: number)
   const blocker = choiceBlocker(state, def, choice);
   if (blocker) return fail(blocker);
 
-  spend(state, choiceCost(state, def, choice));
+  spend(state, choiceCost(state, def, choice), 'event');
   const success = choice.chance === undefined || randomFrom(state) < choiceChance(state, choice);
   state.events.pending = state.events.pending.filter((p) => p.uid !== uid);
   const outcomes = success ? choice.outcomes : (choice.failOutcomes ?? []);

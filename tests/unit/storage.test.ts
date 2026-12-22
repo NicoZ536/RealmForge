@@ -11,7 +11,7 @@ import { closeDb, initDb, isPersistent, withStores } from '../../src/services/db
 import type { StorageErrorCode } from '../../src/services/errors';
 import { migrate, MIGRATIONS } from '../../src/services/migrations';
 import {
-  BACKUP, DEFAULT_SETTINGS, deleteSlot, listBackups, listSlots, loadSettings, loadSlot, newestValidBackup, parseState, readSlotJson, restoreBackup,
+  BACKUP, DEFAULT_SETTINGS, deleteSlot, listBackups, listSlots, loadSettings, loadSlot, newestValidBackup, parseState, readSlotJson, recoverUrgent, restoreBackup,
   saveSettings, saveSnapshot, takeSnapshot, type SlotId,
 } from '../../src/services/storage';
 import { decodeSave, encodeSave, exportFileName } from '../../src/services/transfer';
@@ -85,13 +85,93 @@ describe('Spielstände', () => {
     expect((await loadSlot(1, T0)).state.time).toBe(800);
     // Ein anderswo gelöschter Platz wird nicht wiederbelebt.
     await deleteSlot(1);
-    expect(await code(saveSnapshot(1, takeSnapshot(realm(900), T0 + 4), me))).toBe('conflict');
+    expect(await code(saveSnapshot(1, takeSnapshot(realm(900), T0 + 4), me))).toBe('missing');
+    expect(await listSlots()).toEqual([]);
   });
 
   it('schreibt beim Verlassen der Seite sofort', async () => {
     await save(1, realm());
     await saveSnapshot(1, takeSnapshot(realm(900), T0 + 5), { ...me, urgent: true });
     expect((await loadSlot(1, T0)).state.time).toBe(900);
+  });
+});
+
+describe('Verlassen der Seite', () => {
+  /** Die Seite verschwindet mitten im Schreiben: Der Browser bricht alle Transaktionen ab, localStorage bleibt. */
+  async function leave(work: () => Promise<unknown>[]): Promise<void> {
+    vi.spyOn(IDBDatabase.prototype, 'transaction').mockImplementation(() => { throw new DOMException('Seite verlassen', 'AbortError'); });
+    await Promise.allSettled(work());
+    vi.restoreAllMocks();
+    closeDb();
+    await initDb();
+  }
+  const notes = new Map<string, string>();
+  beforeEach(() => {
+    notes.clear();
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => notes.get(key) ?? null,
+      setItem: (key: string, value: string) => { notes.set(key, value); },
+      removeItem: (key: string) => { notes.delete(key); },
+    });
+  });
+  afterEach(() => { vi.unstubAllGlobals(); });
+  const urgent = (seconds: number) => saveSnapshot(1, takeSnapshot(realm(seconds), T0 + 5), { ...me, urgent: true });
+
+  it('holt Stand und Einstellungen beim nächsten Start nach', async () => {
+    await save(1, realm());
+    await leave(() => [urgent(900), saveSettings({ ...DEFAULT_SETTINGS, music: 0.1 })]);
+    await recoverUrgent();
+    expect((await loadSlot(1, T0)).state.time).toBe(900);
+    expect((await listSlots())[0]?.savedAt).toBe(T0 + 5);
+    expect((await loadSettings()).music).toBe(0.1);
+    // Die nächste Änderung löst auch die Notiz der Einstellungen ab.
+    await saveSettings(DEFAULT_SETTINGS);
+    expect([...notes.keys()]).toEqual([]);
+  });
+
+  it('hinterlässt keine Notiz, sobald der Stand in der Datenbank steht', async () => {
+    await save(1, realm());
+    const early = urgent(700);
+    expect(notes.size).toBe(1);
+    await early;
+    expect(notes.size).toBe(0);
+  });
+
+  it('streicht eine überholte Notiz beim nächsten Speichern, Löschen und Wiederherstellen', async () => {
+    const fail = async () => {
+      vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementation(() => { throw quota(); });
+      expect(await code(urgent(900))).toBe('quota');
+      vi.restoreAllMocks();
+      expect(notes.size).toBe(1);
+    };
+    await save(1, realm());
+    await fail();
+    await saveSnapshot(1, takeSnapshot(realm(950), T0 + 6), { ...me, backup: 'restore' });
+    expect(notes.size).toBe(0);
+    await fail();
+    await restoreBackup((await listBackups(1))[0]?.id ?? '', 'tab-a', T0 + 7);
+    expect(notes.size).toBe(0);
+    await fail();
+    await deleteSlot(1);
+    await recoverUrgent();
+    expect(await listSlots()).toEqual([]);
+  });
+
+  it('verwirft die Notiz, wenn inzwischen ein anderer Tab übernommen hat oder sie beschädigt ist', async () => {
+    await save(1, realm());
+    await leave(() => [urgent(900)]);
+    const [key = '', text = ''] = [...notes][0] ?? [];
+    await save(1, realm(700), T0, { writer: 'tab-b' });
+    await recoverUrgent();
+    expect((await loadSlot(1, T0)).state.time).toBe(700);
+    expect(notes.size).toBe(0);
+
+    await save(1, realm(700));
+    for (const broken of ['{', '{"slot":1}', '[]', text.replace('gold', 'gelb'), text.replace('"slot":1', '"slot":9')]) {
+      notes.set(key, broken);
+      await recoverUrgent();
+      expect((await loadSlot(1, T0)).state.time).toBe(700);
+    }
   });
 });
 
@@ -298,6 +378,21 @@ describe('Störungen', () => {
     });
     expect((await loadSlot(1, T0)).state.time).toBe(600);
     expect(failures).toBe(2);
+  });
+
+  it('hält einen Speicher, der nur gerade nicht antwortet, nicht für einen fehlenden', async () => {
+    await save(1, realm());
+    closeDb();
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const { open } = IDBFactory.prototype;
+    vi.spyOn(IDBFactory.prototype, 'open').mockImplementation(() => new EventTarget() as IDBOpenDBRequest);
+    const hung = code(initDb());
+    await vi.advanceTimersByTimeAsync(10_000);
+    vi.useRealTimers();
+    expect(await hung).toBe('unavailable');
+    vi.spyOn(IDBFactory.prototype, 'open').mockImplementation(open);
+    expect(await initDb()).toBe(true);
+    expect(await listSlots()).toHaveLength(1);
   });
 
   it('spielt ohne IndexedDB im Arbeitsspeicher weiter', async () => {

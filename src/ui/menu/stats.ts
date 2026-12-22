@@ -21,7 +21,7 @@ const GROUPS: readonly { id: string; title: string; icon: string; rows: readonly
   ] },
   { id: 'world', title: 'Entdeckungen', icon: 'nav:map', rows: [['explored', 'Regionen erkundet'], ['claimed', 'Regionen erschlossen'], ['challenges', 'Herausforderungen gemeistert']] },
   { id: 'war', title: 'Heer', icon: 'ui:sword', rows: [
-    ['recruited', 'Truppen ausgebildet'], ['equipment', 'Ausrüstung verbessert'], ['expeditions', 'Expeditionen'], ['victories', 'davon siegreich'], ['raidsRepelled', 'Überfälle abgewehrt'], ['raidsLost', 'Überfälle erlitten'],
+    ['recruited', 'Truppen ausgebildet'], ['equipment', 'Ausrüstung verbessert'], ['expeditions', 'Feldzüge'], ['victories', 'davon siegreich'], ['raidsRepelled', 'Überfälle abgewehrt'], ['raidsLost', 'Überfälle erlitten'],
   ] },
   { id: 'courts', title: 'Diplomatie', icon: 'ui:treaty', rows: [
     ['kingdomsMet', 'Fremde Reiche getroffen'], ['gifts', 'Geschenke überreicht'], ['missions', 'Gesandtschaften'], ['treaties', 'Verträge geschlossen'], ['alliances', 'Bündnisse geschlossen'],

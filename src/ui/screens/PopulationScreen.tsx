@@ -24,7 +24,7 @@ export function PopulationScreen() {
     { id: 'professions', label: 'Berufe', icon: 'ui:crown' },
   ];
   return (
-    <Screen title="Bevölkerung" bodyKey={tab} aside={<Pill tone={free > 0 ? 'gold' : 'dark'} icon="ui:population">{free > 0 ? `${short(free)} frei` : 'Alle in Arbeit'}</Pill>}
+    <Screen title="Volk" bodyKey={tab} aside={<Pill tone={free > 0 ? 'gold' : 'dark'} icon="ui:population">{free > 0 ? `${short(free)} frei` : 'Alle in Arbeit'}</Pill>}
       tabs={<Tabs items={items} value={tab} onChange={(id) => setTab('population', id)} />}>
       {tab === 'overview' && <OverviewTab state={state} />}
       {tab === 'workers' && <WorkersTab state={state} />}

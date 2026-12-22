@@ -7,12 +7,15 @@ import { REGION_MAP } from '../../game/data/regions';
 import { RESOURCE_MAP } from '../../game/data/resources';
 import { TECH_MAP } from '../../game/data/techs';
 import { entries, freeSpace } from '../../game/engine/resources';
+import { isUnlocked } from '../../game/systems/buildings';
+import { activeRecipe } from '../../game/systems/production';
 import {
   achievementStatus, activeQuests, claimAchievement, claimChallenge, claimQuest, questProgress, questReward, type ClaimedReward, type QuestProgress,
 } from '../../game/systems/quests';
 import type {
-  AchievementDef, ActionResult, ActiveQuest, BuildingTypeId, Cost, GameState, GatherId, GotoTarget, IllustrationId, KingdomId, MetricKey, QuestDef, RegionId, ResourceId,
+  AchievementDef, ActionResult, ActiveQuest, Building, BuildingTypeId, Cost, GameState, GatherId, GotoTarget, IllustrationId, KingdomId, MetricKey, QuestDef, RegionId, ResourceId,
 } from '../../game/types';
+import { producersOf } from '../kingdom/logic';
 
 // ───────────────────────────── Symbole ─────────────────────────────
 
@@ -79,24 +82,46 @@ export function questScene(def: QuestDef): IllustrationId {
 
 /** Ein Blatt, das am Ziel zusätzlich geöffnet wird. */
 export type JumpSheet =
-  | { name: 'build'; params: { category?: string } }
+  | { name: 'build'; params: { category?: string; type?: BuildingTypeId } }
   | { name: 'building'; params: { uid: number } }
   | { name: 'gather'; params: { id?: GatherId } }
   | { name: 'tech'; params: { tech: string } }
   | { name: 'region'; params: { region: RegionId } }
   | { name: 'kingdom'; params: { kingdom: KingdomId } }
   | { name: 'happiness'; params: object };
-export interface Jump { target: GotoTarget; /** Wohin es geht, z. B. „Baumenü“. */ label: string; sheet?: JumpSheet }
+export interface Jump {
+  target: GotoTarget;
+  /** Wohin es geht, z. B. „Baumenü“. */
+  label: string;
+  /** Genauer Reiter und Angaben für den Bildschirm, wenn das Ziel tiefer liegt als die Hinführung. */
+  tab?: string;
+  params?: Readonly<Record<string, string>>;
+  sheet?: JumpSheet;
+}
 
 const PLACE: Record<GotoTarget, string> = {
-  kingdom: 'Zum Dorf', build: 'Zum Baumenü', gather: 'Zum Sammeln', economy: 'Zur Wirtschaft', production: 'Zur Produktion', market: 'Zum Handel', population: 'Zur Bevölkerung',
+  kingdom: 'Zum Dorf', build: 'Zum Baumenü', gather: 'Zum Sammeln', economy: 'Zur Wirtschaft', production: 'Zur Produktion', market: 'Zum Handel', population: 'Zum Volk',
   workers: 'Zu den Arbeitern', research: 'Zur Forschung', talents: 'Zu den Talenten', map: 'Zur Weltkarte', regions: 'Zur Weltkarte', diplomacy: 'Zu den Reichen',
   military: 'Zum Heer', age: 'Zum Zeitalter', prestige: 'Zur Dynastie', wonders: 'Zum Weltwunder', quests: 'Zu den Aufgaben',
 };
 const plain = (target: GotoTarget): Jump => ({ target, label: PLACE[target] });
 
-/** Genaues Ziel einer Kennzahl; null, wenn das route-Feld der Aufgabe besser passt. */
-export function metricJump(state: GameState, metric: MetricKey): Jump | null {
+/** Zähler, deren Handlung an einer bestimmten Stelle eines Bildschirms liegt. */
+const COUNTER_JUMPS: Record<string, Jump> = {
+  festivals: { target: 'population', label: 'Zum Volksfest', tab: 'overview', params: { focus: 'festival' } },
+  trained: { target: 'population', label: 'Zu den Berufen', tab: 'professions' },
+  taxes: { target: 'economy', label: 'Zu den Finanzen', tab: 'finance' },
+  contracts: { target: 'market', label: 'Zu den Aufträgen', params: { view: 'contracts' } },
+  merchantDeals: { target: 'market', label: 'Zu den Händlern', params: { view: 'offers' } },
+  routesRun: { target: 'market', label: 'Zu den Handelsrouten', params: { view: 'routes' } },
+  toolUpgrades: { target: 'gather', label: 'Zu den Werkzeugen' },
+};
+
+/**
+ * Genaues Ziel einer Kennzahl; null, wenn das route-Feld der Aufgabe besser passt.
+ * `prefer`: Gebäude, um die es der Aufgabe geht, falls mehrere dieselbe Ware herstellen.
+ */
+export function metricJump(state: GameState, metric: MetricKey, prefer: readonly BuildingTypeId[] = []): Jump | null {
   let id: string | null;
   if ((id = after(metric, 'building.count.')) && id in BUILDING_MAP) return buildJump(state, id as BuildingTypeId);
   if ((id = after(metric, 'building.level.')) && id in BUILDING_MAP) {
@@ -118,7 +143,19 @@ export function metricJump(state: GameState, metric: MetricKey): Jump | null {
     const gather = GATHERS.find((g) => g.resource === id);
     if (gather) return { target: 'gather', label: gather.name, sheet: { name: 'gather', params: { id: gather.id } } };
   }
+  if ((id = after(metric, 'counter.produced.')) && id in RESOURCE_MAP) return producerJump(state, id as ResourceId, prefer);
+  if ((id = after(metric, 'counter.'))) return COUNTER_JUMPS[id] ?? null;
   return null;
+}
+
+/** Zum Betrieb, der eine Ware herstellt; steht noch keiner, zu seinem Bau. */
+function producerJump(state: GameState, res: ResourceId, prefer: readonly BuildingTypeId[]): Jump | null {
+  const types = producersOf(res);
+  const rank = (b: Building): number => (prefer.includes(b.type) ? 200 : 0) + (activeRecipe(b)?.outputs[res] ? 100 : 0) + b.level;
+  const own = state.buildings.filter((b) => b.level > 0 && types.includes(b.type)).sort((a, b) => rank(b) - rank(a))[0];
+  if (own) return { target: 'kingdom', label: BUILDING_MAP[own.type].name, sheet: { name: 'building', params: { uid: own.uid } } };
+  const type = types.find((t) => prefer.includes(t)) ?? types.find((t) => state.buildings.some((b) => b.type === t)) ?? types.find((t) => isUnlocked(state, t)) ?? types[0];
+  return type ? buildJump(state, type) : null;
 }
 
 const regionJump = (region: RegionId): Jump => ({ target: 'regions', label: REGION_MAP[region].name, sheet: { name: 'region', params: { region } } });
@@ -129,13 +166,14 @@ function buildJump(state: GameState, type: BuildingTypeId): Jump {
   // Wird bereits gebaut: zur Baustelle statt noch einmal ins Baumenü.
   const site = state.buildings.find((b) => b.type === type && b.level === 0);
   if (site) return { target: 'kingdom', label: 'Zur Baustelle', sheet: { name: 'building', params: { uid: site.uid } } };
-  return { target: 'build', label: PLACE.build, sheet: { name: 'build', params: { category: def.category } } };
+  return { target: 'build', label: PLACE.build, sheet: { name: 'build', params: { type } } };
 }
 
 /** Führt zum ersten offenen Ziel einer Aufgabe. */
 export function questJump(state: GameState, def: QuestDef, progress: QuestProgress): Jump {
   const open = def.objectives[Math.max(0, progress.objectives.findIndex((o) => !o.done))];
-  return (open && metricJump(state, open.metric)) ?? plain(def.goto ?? 'kingdom');
+  const prefer = def.objectives.flatMap((o) => after(o.metric, 'building.count.') ?? []).filter((id): id is BuildingTypeId => id in BUILDING_MAP);
+  return (open && metricJump(state, open.metric, prefer)) ?? plain(def.goto ?? 'kingdom');
 }
 
 // ───────────────────────────── Belohnung und Lager ─────────────────────────────
@@ -229,7 +267,7 @@ export const ACHIEVEMENT_GROUPS: readonly AchievementGroup[] = [
   { id: 'growth', name: 'Wachsen und Wissen', icon: 'nav:research', members: ['level', 'ages', 'researcher', 'scholar_king', 'quests'] },
   {
     id: 'workshops', name: 'Werkstätten', icon: 'tech:crafting',
-    members: ['make_planks', 'make_bricks', 'make_iron', 'make_tools', 'make_bread', 'make_cloth', 'make_ale', 'make_glass', 'make_books', 'make_marble', 'make_jewelry'],
+    members: ['make_planks', 'make_bricks', 'make_iron', 'make_tools', 'make_bread', 'make_cloth', 'make_ale', 'make_glass', 'make_books', 'make_marble', 'make_jewelry', 'make_regalia'],
   },
   { id: 'trade', name: 'Handel', icon: 'ui:trade', members: ['trade_gold', 'contracts', 'routes', 'merchants', 'spender'] },
   { id: 'frontier', name: 'Jenseits der Grenzen', icon: 'nav:map', members: ['explorer', 'claims', 'expeditions', 'victories', 'defender', 'army', 'envoys', 'alliances'] },

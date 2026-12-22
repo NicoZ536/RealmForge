@@ -8,6 +8,8 @@
  *     onGather: (id, x, y) => …,                 // Baum/Fels/Beeren/Lehm/Truhe/Flachs angetippt, jeder Fingertipp zählt
  *     onTapEmpty: (tile) => …,                   // freie Kachel {x, y}
  *     onPlacementChange: (placement) => …,       // optional: Bauvorschau bewegt oder Gültigkeit geändert
+ *     onTapWonder: (id) => …,                    // optional: Weltwunder, das am Rand des Reichs als Kulisse steht
+ *     onReady: () => …,                          // optional: das erste vollständige Bild steht; bis dahin bleibt die Fläche leer
  *     reducedMotion: () => boolean, dayNight: () => boolean, showGrid: () => boolean,
  *   });
  *   scene.start(); scene.stop(); scene.destroy();
@@ -22,6 +24,8 @@
  *   scene.burst('coins', { x, y } | uid);        // BurstKind aus gfx/particles.ts
  *   scene.screenOf(uid);                         // Mittelpunkt eines Gebäudes in CSS-Pixeln | null
  *   scene.setTimeOfDay(0..1 | null);             // feste Tageszeit, null = automatischer Lauf
+ *   scene.setMood({ storm: true, … });           // Stimmungen aus scene/mood.ts, blenden weich über
+ *   scene.setQuiet(true);                        // von Blatt oder Dialog verdeckt: nur noch wenige Bilder je Sekunde
  *   scene.stats                                  // { frame, fps, draws } für Messungen
  *
  * Alle Bildschirmkoordinaten sind CSS-Pixel relativ zum Canvas. Der Spielzustand wird nur gelesen;
@@ -34,6 +38,7 @@ import { adjacencyBonus, derived, footprint } from '../../game/engine/derived';
 import { slotsOf } from '../../game/engine/staffing';
 import { inTerritory, terrainAt } from '../../game/engine/world';
 import { checkPlacement, constructionQueue, upgradeBlocker, type PlacementCheck } from '../../game/systems/buildings';
+import { siteWonder } from '../../game/systems/wonders';
 import type { Building, BuildingTypeId, GameState, GatherId, Rotation, WonderId } from '../../game/types';
 import { modelFor, visualTier } from '../models/index';
 import type { Anchor, BuildingModel, Tier } from '../models/types';
@@ -48,6 +53,8 @@ import { DAY_LENGTH, lightAt } from './daylight';
 import { T, gridIndex } from './grid';
 import { GestureInput } from './input';
 import { Life, type Walker } from './life';
+import { MONUMENT_SIZE, monumentTiles, monumentsOf, type Monument } from './monuments';
+import { MoodLayer, type SceneMood, type Yard } from './mood';
 import { MOUNTAIN_MAX } from './mountains';
 import type { Prop } from './props';
 
@@ -64,6 +71,8 @@ export interface SceneOptions {
   onGather: (id: GatherId, screenX: number, screenY: number) => void;
   onTapEmpty: (tile: Tile) => void;
   onPlacementChange?: (placement: Placement) => void;
+  onTapWonder?: (id: WonderId) => void;
+  onReady?: () => void;
   reducedMotion?: () => boolean;
   dayNight?: () => boolean;
   showGrid?: () => boolean;
@@ -82,6 +91,10 @@ interface View {
   wy: number;
   level: number;
   sprite: Sprite | null;
+  /** Ruhebild bewegter Gebäude: Grundlage der Leuchtebene, die so nicht mit jedem Bewegungsbild neu entsteht. */
+  still: Sprite | null;
+  /** Weltwunder ohne eigenes Gebäude: reine Kulisse. */
+  monument: Monument | null;
   popAt: number;
   icon: BadgeIcon | null;
   tone: 'warn' | 'info' | 'work';
@@ -130,6 +143,20 @@ const NO_YARD: ReadonlySet<BuildingTypeId> = new Set<BuildingTypeId>(['d_tree', 
 const GATHER_HEIGHT: Record<GatherId, number> = { wood: 22, stone: 7, food: 7, gold: 9, clay: 6, fiber: 6 };
 const BACKDROP = '#8fb3ab';
 const WATER_SLOTS = 120;
+/** Mindestabstand zweier Bilder in ms: in Ruhe rund 30, hinter Blättern und Dialogen rund 8 je Sekunde. */
+const REST_MS = 30, QUIET_MS = 120;
+/** Rechenzeit je Bild, solange das erste noch entsteht, und Höchstwartezeit darauf. */
+const FIRST_BUDGET_MS = 26, FIRST_LIMIT_MS = 6000;
+/** Überstand der Leuchtebene über das Bild hinaus: So viel lässt sich schieben, ohne sie neu aufzubauen. */
+const GLOW_MARGIN = 48;
+
+/** Vor dem Imperium gibt es keine Weltwunder. */
+const WONDER_AGE = BUILDING_MAP.wonder.age;
+/** Gedachtes Gebäude unter einem Weltwunder der Kulisse. */
+const STANDING: Building = {
+  uid: 0, type: 'wonder', level: 1, x: 0, y: 0, rot: 0, region: null, workers: 0, priority: 1, paused: false, status: 'idle', buildLeft: 0, buildTotal: 0, buildSeq: 0,
+  paid: null, recipe: null, progress: 0, running: false, queue: [], cheerUntil: 0, cheerReadyAt: 0,
+};
 
 export class KingdomScene {
   private readonly ctx: CanvasRenderingContext2D;
@@ -137,6 +164,7 @@ export class KingdomScene {
   private readonly particles = new Particles();
   private readonly life = new Life(this.store);
   private readonly camera = new Camera();
+  private readonly mood = new MoodLayer(this.particles);
   private readonly input: GestureInput;
   private readonly abort = new AbortController();
   private readonly observer: ResizeObserver;
@@ -161,6 +189,9 @@ export class KingdomScene {
   private hiddenUid = -1;
   private readonly views = new Map<number, View>();
   private items: Item[] = [];
+  private monuments: Monument[] = [];
+  /** Ausschnitt und Bestandteile der fertigen Leuchtebene; `parts` in Zeichenreihenfolge. */
+  private readonly glowState = { x: 0, y: 0, w: 0, h: 0, lit: false, parts: [] as (Sprite | null)[] };
   private territory: Path2D | null = null;
   private gridPattern: CanvasPattern | null = null;
   private readonly halos = new Map<number, HTMLCanvasElement>();
@@ -181,7 +212,9 @@ export class KingdomScene {
   private grab: { dx: number; dy: number; x: number; y: number } | null = null;
   private floats: Float[] = [];
   private warm = false;
-  readonly stats = { frame: 0, fps: 0, draws: 0, worst: 0 };
+  private warmSince = 0;
+  private quiet = false;
+  readonly stats = { frame: 0, fps: 0, draws: 0, worst: 0, /** Neuaufbauten der Leuchtebene. */ glows: 0 };
 
   constructor(private readonly canvas: HTMLCanvasElement, private readonly options: SceneOptions) {
     this.ctx = context(canvas, { alpha: false });
@@ -242,6 +275,7 @@ export class KingdomScene {
       c.height = Math.ceil(height / 0.92) + 8;
     }
     this.art.imageSmoothingEnabled = this.glow.imageSmoothingEnabled = false;
+    this.glowState.w = 0;
     cam.clamp();
     if (this.raf) this.render(0);
   }
@@ -268,6 +302,10 @@ export class KingdomScene {
   setSelected(uid: number | null): void { this.selected = uid; }
 
   setTimeOfDay(time: number | null): void { this.fixedTime = time; }
+
+  setMood(mood: SceneMood): void { this.mood.set(mood); }
+
+  setQuiet(quiet: boolean): void { this.quiet = quiet; }
 
   beginPlacement(request: PlacementRequest): void {
     this.placement = { type: request.type, rot: request.rot, x: request.x, y: request.y, uid: request.uid ?? null, ok: false, error: null, bonus: 0 };
@@ -343,12 +381,12 @@ export class KingdomScene {
   private readonly loop = (now: number): void => {
     this.raf = requestAnimationFrame(this.loop);
     const elapsed = now - this.last;
-    const busy = this.input.touching || this.camera.moving || this.floats.length > 0 || this.clock - this.touchedAt < 1;
-    // In Ruhe genügen etwa 30 Bilder je Sekunde.
-    if (!busy && elapsed < 30) return;
+    // Verdeckt zählt nur noch, was über dem Blatt sichtbar bleibt: die Kamerafahrt und aufsteigende Zahlen.
+    const busy = this.camera.moving || this.floats.length > 0 || (!this.quiet && (this.input.touching || this.clock - this.touchedAt < 1));
+    if (!busy && this.warm && elapsed < (this.quiet ? QUIET_MS : REST_MS)) return;
     this.last = now;
     const start = performance.now();
-    this.render(Math.min(0.1, Math.max(0, elapsed / 1000)));
+    this.render(Math.min(0.15, Math.max(0, elapsed / 1000)));
     const cost = performance.now() - start;
     this.stats.frame += (cost - this.stats.frame) * 0.08;
     this.stats.worst = Math.max(cost, this.stats.worst * 0.995);
@@ -364,37 +402,71 @@ export class KingdomScene {
     this.sync(state);
     this.autoPan(dt);
     this.camera.update(dt, this.input.touching);
+    if (!this.warm && !this.prepare()) return;
     this.work();
 
     const calm = this.calm;
     if (this.fixedTime === null) this.dayTime = (this.dayTime + dt / DAY_LENGTH) % 1;
     const light = this.fixedTime !== null ? lightAt(this.fixedTime) : (this.options.dayNight?.() ?? true) ? lightAt(this.dayTime) : lightAt(0.3);
     this.life.update(dt, state.population.total, state.age, light.night, calm, this.bounds());
+    this.updateMood(dt, state);
     this.particles.update(dt);
     this.drawWorld(state, light.tint, light.night, dt);
     this.present();
     this.drawOverlay();
   }
 
-  /** Erledigt Rasterarbeit in kleinen Häppchen; beim ersten Bild mit größerem Budget. */
+  /** Erledigt Rasterarbeit in kleinen Häppchen zwischen den Bildern. */
   private work(): void {
-    const budget = this.warm ? (this.input.touching || this.camera.moving ? 4 : 7) : 160;
+    const budget = this.input.touching || this.camera.moving ? 4 : 7;
     const start = performance.now();
-    this.paintGround(start + budget * (this.warm ? 0.5 : 0.7), !this.warm);
+    this.paintGround(start + budget * 0.5, false);
     this.store.pump(Math.max(1, budget - (performance.now() - start)));
-    if (!this.warm) {
-      // Nach dem ersten Durchlauf stehen Boden und sichtbare Sprites; danach nur noch Restarbeit.
-      this.resolveVisible();
-      this.store.pump(140, true);
-      this.resolveVisible();
-      this.warm = true;
-    }
   }
 
-  private resolveVisible(): void {
+  /**
+   * Vor dem ersten Bild: Boden und Sprites des Ausschnitts über mehrere Takte verteilt, statt die Seite am Stück
+   * festzuhalten. Der Worker rechnet Gebäude, der Hauptthread hilft mit. Wahr, sobald alles Sichtbare fertig ist.
+   */
+  private prepare(): boolean {
+    const start = performance.now();
+    this.warmSince ||= start;
+    if (this.paintGround(start + FIRST_BUDGET_MS, true)) {
+      const missing = this.resolveVisible();
+      const { left, top, right, bottom } = this.bounds();
+      const flooded = this.drawWater(Math.floor(left), Math.floor(top), right, bottom, 3);
+      if ((missing === 0 && flooded) || start - this.warmSince > FIRST_LIMIT_MS) {
+        this.warm = true;
+        this.warmSince = 0;
+        this.options.onReady?.();
+        return true;
+      }
+      this.store.pump(1);
+      this.store.pump(FIRST_BUDGET_MS - (performance.now() - start), true);
+    }
+    return false;
+  }
+
+  /** Fordert alles Sichtbare an und liefert, wie viele Bilder davon noch fehlen. */
+  private resolveVisible(): number {
     const { left, top, right, bottom } = this.bounds();
-    for (const v of this.views.values()) if (v.wx > left - 90 && v.wx < right + 90 && v.wy > top - 90 && v.wy < bottom + 90) this.resolve(v);
-    for (const it of this.items) if (it.prop && it.x1 > left && it.x0 < right && it.y1 > top && it.y0 < bottom) this.resolveProp(it);
+    let missing = 0;
+    for (const v of this.views.values()) {
+      if (v.type !== 'road' && v.wx > left - 90 && v.wx < right + 90 && v.wy > top - 90 && v.wy < bottom + 90 && !this.resolve(v)) missing++;
+    }
+    for (const it of this.items) if (it.prop && it.x1 > left && it.x0 < right && it.y1 > top && it.y0 < bottom && !this.resolveProp(it)) missing++;
+    return missing;
+  }
+
+  private updateMood(dt: number, state: GameState): void {
+    const b = this.bounds();
+    const farms: Yard[] = [];
+    let hall: Yard | null = null;
+    for (const v of this.views.values()) {
+      if (v.type === 'townhall') hall = v;
+      else if (v.type === 'farm' && v.wx > b.left && v.wx < b.right && v.wy > b.top && v.wy < b.bottom) farms.push(v);
+    }
+    this.mood.update(dt, this.calm, state.age, farms, hall, b);
   }
 
   // ───────────────────────────── Zustand übernehmen ─────────────────────────────
@@ -413,6 +485,7 @@ export class KingdomScene {
       this.warm = false;
     }
     let h = Math.imul(state.age + 1, 7919) ^ Math.imul(state.map.cleared.length, 104729) ^ Math.imul(this.hiddenUid + 2, 31);
+    if (state.age >= WONDER_AGE) for (const m of monumentsOf(state)) h = Math.imul(h ^ (m.stage * 16 - m.uid), 16777619);
     for (const b of state.buildings) {
       if (b.region) continue;
       h = Math.imul(h ^ b.uid, 16777619);
@@ -439,7 +512,7 @@ export class KingdomScene {
   private makeView(b: Building): View {
     return {
       b, uid: b.uid, type: b.type, model: modelFor(b.type), w: 1, d: 1, wx: 0, wy: 0, level: b.level, sprite: null, popAt: -10, icon: null, tone: 'info', mark: null,
-      waiting: false, smoke: [], sparks: [], sparkle: [], anchorTier: -1, emitIn: -1, bx: 0, by: 0, bw: 0,
+      still: null, monument: null, waiting: false, smoke: [], sparks: [], sparkle: [], anchorTier: -1, emitIn: -1, bx: 0, by: 0, bw: 0,
     };
   }
 
@@ -469,10 +542,18 @@ export class KingdomScene {
         if (b.type === 'road') roads.add(i); else yards.set(i, kind);
       }
     }
+    this.monuments = monumentsOf(state);
+    for (const m of this.monuments) {
+      alive.add(m.uid);
+      let v = this.views.get(m.uid);
+      if (!v) this.views.set(m.uid, (v = this.makeView({ ...STANDING, uid: m.uid, x: m.x, y: m.y })));
+      const at = tileToWorld(m.x, m.y);
+      Object.assign(v, { monument: m, w: MONUMENT_SIZE, d: MONUMENT_SIZE, wx: at.x, wy: at.y });
+    }
     for (const uid of this.views.keys()) if (!alive.has(uid)) this.views.delete(uid);
     if (this.selected !== null && !alive.has(this.selected)) this.selected = null;
 
-    painter.setEnvironment({ age: state.age, cleared: state.map.cleared, roads, yards });
+    painter.setEnvironment({ age: state.age, cleared: state.map.cleared, roads, yards, landmarks: monumentTiles(this.monuments) });
     if (before.some((x) => x === 0) && painter.dirty.every((x) => x === 1)) this.resetWater();
 
     // Begehbarkeit für die Bewohner.
@@ -514,7 +595,7 @@ export class KingdomScene {
         for (let j = 0; j < v.d; j++) for (let i = 0; i < v.w; i++) if (i - j === c || i - j - 1 === c) front = Math.max(front, i + j);
         items.push({
           key: tx + ty + front + 1, view: v, strip: k, prop: null, dx: 0, dy: 0, sprite: null, wobble: -10,
-          x0: v.wx + c * HALF_W - 4, x1: v.wx + (c + 1) * HALF_W + 4, y0: v.wy - 110, y1: v.wy + n * HALF_H + 4,
+          x0: v.wx + c * HALF_W - 4, x1: v.wx + (c + 1) * HALF_W + 4, y0: v.wy - (v.type === 'wonder' ? 136 : 110), y1: v.wy + n * HALF_H + 4,
         });
       }
     }
@@ -529,6 +610,7 @@ export class KingdomScene {
     }
     items.sort((a, b) => a.key - b.key || a.x0 - b.x0);
     this.items = items;
+    this.glowState.w = 0;
   }
 
   private territoryPath(state: GameState): Path2D {
@@ -557,6 +639,7 @@ export class KingdomScene {
     const { b } = v;
     const def = BUILDING_MAP[b.type];
     if (v.emitIn < 0) v.emitIn = 0;
+    if (v.monument) return;
     v.icon = null;
     v.mark = null;
     v.tone = 'info';
@@ -582,35 +665,35 @@ export class KingdomScene {
     return BUILDING_MAP[b.type].recipes ? b.status === 'active' : slotsOf(b) === 0 || b.workers > 0;
   }
 
-  private wonderOf(state: GameState): { id: WonderId; stage: number } | null {
-    let best: { id: WonderId; stage: number } | null = null, score = -1;
-    for (const id of Object.keys(state.wonders) as WonderId[]) {
-      const w = state.wonders[id];
-      const s = (w.buildLeft > 0 ? 100 : 0) + (w.stage > 0 && w.stage < 5 ? 50 : 0) + w.stage;
-      if (s > score && s > 0) { score = s; best = { id, stage: w.stage }; }
-    }
-    return best;
-  }
 
   private resolve(v: View): Sprite | null {
     const { b } = v;
     let s: Sprite | null;
     // Aus dem Zwischenspeicher verdrängte Bilder haben keine Pixel mehr.
     if (v.sprite?.width === 0) v.sprite = null;
-    if (b.level === 0) {
+    if (v.still?.width === 0) v.still = null;
+    let still: Sprite | null = null;
+    if (v.monument) {
+      s = this.store.wonder(v.monument.id, v.monument.stage, 0);
+    } else if (b.level === 0) {
       s = this.store.construction(b.type, 0, b.rot, b.buildTotal > 0 ? 1 - b.buildLeft / b.buildTotal : 0, houseVariant(b));
     } else {
-      const wonder = b.type === 'wonder' ? this.wonderOf(this.options.getState()) : null;
-      s = wonder ? this.store.wonder(wonder.id, wonder.stage, b.rot) : null;
+      const state = this.options.getState();
+      const wonder = b.type === 'wonder' ? siteWonder(state) : null;
+      s = wonder ? this.store.wonder(wonder, state.wonders[wonder].stage, b.rot) : null;
       if (!s) {
         const tier = visualTier(b.type, b.level);
         const n = v.model.frames ?? 1;
         const frame = n > 1 && this.operating(b) && !this.calm ? Math.floor(this.clock * (v.model.fps ?? 5) + (b.uid % n)) % n : 0;
-        s = this.store.building(b.type, tier, b.rot, frame, houseVariant(b)) ?? (frame ? this.store.building(b.type, tier, b.rot, 0, houseVariant(b)) : null);
+        still = n > 1 ? this.store.building(b.type, tier, b.rot, 0, houseVariant(b)) : null;
+        s = (frame ? this.store.building(b.type, tier, b.rot, frame, houseVariant(b)) : null) ?? still ?? (n > 1 ? null : this.store.building(b.type, tier, b.rot, 0, houseVariant(b)));
       }
     }
     // Bis ein neues Bild fertig ist, bleibt das alte stehen – kein Flackern.
-    if (s) v.sprite = s;
+    if (s) {
+      v.sprite = s;
+      v.still = still ?? s;
+    }
     return v.sprite;
   }
 
@@ -645,7 +728,8 @@ export class KingdomScene {
     return { left: c.x - hw, right: c.x + hw, top: c.y - hh, bottom: c.y + hh };
   }
 
-  private paintGround(until: number, visibleOnly: boolean): void {
+  /** Malt veraltete Bodenflächen, die nächsten zuerst. Wahr, wenn (im gewünschten Bereich) keine mehr aussteht. */
+  private paintGround(until: number, visibleOnly: boolean): boolean {
     const painter = this.painter!;
     const { x, y } = this.camera;
     const b = this.bounds();
@@ -659,11 +743,11 @@ export class KingdomScene {
         const dist = Math.abs(cx + CHUNK / 2 - x) + Math.abs(cy + CHUNK / 2 - y) + (visible ? 0 : 5000);
         if (dist < near) { near = dist; best = i; }
       }
-      if (best < 0) return;
+      if (best < 0) return true;
       const cx = best % WORLD.cols, cy = Math.floor(best / WORLD.cols);
       this.groundCtx.putImageData(new ImageData(painter.paintChunk(cx, cy), CHUNK, CHUNK), cx * CHUNK, cy * CHUNK);
       painter.dirty[best] = 0;
-      if (performance.now() >= until) return;
+      if (performance.now() >= until) return false;
     }
   }
 
@@ -672,15 +756,19 @@ export class KingdomScene {
     this.waterNext = 0;
   }
 
-  private drawWater(left: number, top: number, right: number, bottom: number): void {
+  /** Zeichnet das Wasser und malt dabei höchstens `budget` neue Felder. Wahr, wenn keines mehr fehlt. */
+  private drawWater(left: number, top: number, right: number, bottom: number, budget: number): boolean {
     const frame = this.calm ? 0 : Math.floor(this.clock * 5) % WATER_FRAMES;
-    let budget = this.warm ? 2 : 40;
+    let complete = true;
     for (let cy = Math.floor(top / WATER_CELL); cy * WATER_CELL < bottom; cy++) {
       for (let cx = Math.floor(left / WATER_CELL); cx * WATER_CELL < right; cx++) {
         const key = (cy + 100) * 1000 + cx + 100;
         let slot = this.waterSlots.get(key);
         if (slot === undefined) {
-          if (budget <= 0) continue;
+          if (budget <= 0) {
+            complete = false;
+            continue;
+          }
           if (!this.painter!.hasWater(cx, cy)) {
             this.waterSlots.set(key, -1);
             continue;
@@ -696,6 +784,7 @@ export class KingdomScene {
         if (slot >= 0) this.art.drawImage(this.waterAtlas, frame * WATER_CELL, slot * WATER_CELL, WATER_CELL, WATER_CELL, cx * WATER_CELL, cy * WATER_CELL, WATER_CELL, WATER_CELL);
       }
     }
+    return complete;
   }
 
   // ───────────────────────────── Weltbild ─────────────────────────────
@@ -713,7 +802,7 @@ export class KingdomScene {
     art.fillRect(0, 0, w, h);
     art.drawImage(this.ground, ox - WORLD.x, oy - WORLD.y, w, h, 0, 0, w, h);
     art.setTransform(1, 0, 0, 1, -ox, -oy);
-    this.drawWater(ox, oy, right, bottom);
+    this.drawWater(ox, oy, right, bottom, 2);
     if (this.placement || this.options.showGrid?.()) this.drawGrid(ox, oy, w, h);
 
     // Bodenmarkierung und Schatten zuerst: nichts davon darf Gebäude überdecken.
@@ -730,6 +819,7 @@ export class KingdomScene {
     }
 
     const walkers = this.drawnWalkers;
+    const party = this.mood.strength('festival') > 0;
     walkers.length = 0;
     for (const p of this.life.walkers) walkers.push(p);
     walkers.sort((a, b) => a.x + a.y - b.x - b.y);
@@ -742,9 +832,11 @@ export class KingdomScene {
       if (hidden && it.prop && hidden.has(it.prop.tile)) continue;
       // Was die Bauvorschau verdecken würde, wird durchscheinend.
       if (ghost && this.covers(it, ghost)) art.globalAlpha = 0.4;
-      if (it.view) this.drawStrip(art, it, 'color');
+      if (it.view) this.drawStrip(art, it, it.view.sprite, 'color');
       else this.drawProp(it);
       art.globalAlpha = 1;
+      // Die Wimpel hängen am Rathaus: Was davor steht, verdeckt auch sie. Der mittlere Streifen kommt zuletzt.
+      if (party && it.view?.type === 'townhall' && it.strip === it.view.d) this.mood.drawPennants(art, it.view);
       draws++;
     }
     while (next < walkers.length) this.life.drawWalker(art, walkers[next++]!);
@@ -756,14 +848,16 @@ export class KingdomScene {
     }
     this.life.drawMist(art, state.age, left, top, right, bottom);
 
-    if (tint) {
+    for (const color of [tint, this.mood.tint()]) {
+      if (!color) continue;
       art.globalCompositeOperation = 'multiply';
-      art.fillStyle = tint;
+      art.fillStyle = color;
       art.fillRect(ox, oy, w, h);
       art.globalCompositeOperation = 'source-over';
     }
     if (night > 0.02) this.drawNight(ox, oy, w, h, left, top, right, bottom, night);
     this.particles.draw(art, true);
+    this.mood.drawRain(art, ox, oy, w, h);
 
     if (this.selected !== null) {
       const v = this.views.get(this.selected);
@@ -784,8 +878,8 @@ export class KingdomScene {
     return 1 + Math.sin(t * 19) * 0.16 * (1 - t / 0.5);
   }
 
-  private drawStrip(ctx: CanvasRenderingContext2D, it: Item, layer: 'color' | 'glow'): void {
-    const v = it.view!, s = v.sprite;
+  private drawStrip(ctx: CanvasRenderingContext2D, it: Item, s: Sprite | null, layer: 'color' | 'glow'): void {
+    const v = it.view!;
     if (!s) return;
     const image = layer === 'color' ? s.color : s.glow;
     if (!image) return;
@@ -819,32 +913,62 @@ export class KingdomScene {
     }
   }
 
-  private drawNight(ox: number, oy: number, w: number, h: number, left: number, top: number, right: number, bottom: number, night: number): void {
-    const { art, glow } = this;
+  /**
+   * Baut die Leuchtebene nur neu auf, wenn sich Ausschnitt oder Bilder geändert haben; sonst genügt das fertige Bild.
+   * Etwas Überstand fängt kleine Schwenks ab.
+   */
+  private updateGlow(ox: number, oy: number, w: number, h: number): void {
+    const { glow, glowState: g } = this;
+    let same = g.w > 0 && ox >= g.x && oy >= g.y && ox + w <= g.x + g.w && oy + h <= g.y + g.h;
+    if (!same) {
+      const mx = Math.min(GLOW_MARGIN, (this.glowBuffer.width - w) >> 1), my = Math.min(GLOW_MARGIN, (this.glowBuffer.height - h) >> 1);
+      Object.assign(g, { x: ox - mx, y: oy - my, w: w + 2 * mx, h: h + 2 * my });
+    }
+    const right = g.x + g.w, bottom = g.y + g.h;
+    const { parts } = g;
+    let n = 0;
+    for (const it of this.items) {
+      if (it.x1 < g.x || it.x0 > right || it.y1 < g.y || it.y0 > bottom) continue;
+      const s = it.view ? it.view.still : it.sprite;
+      // Während der Stauchbewegung nach einem Ausbau ändert sich die Form in jedem Bild.
+      if (parts[n] !== s || (it.view && this.popScale(it.view) !== 1)) same = false;
+      parts[n++] = s;
+    }
+    if (parts.length !== n) same = false;
+    if (same) return;
+    parts.length = n;
+    this.stats.glows++;
+
     glow.setTransform(1, 0, 0, 1, 0, 0);
     glow.globalCompositeOperation = 'source-over';
-    glow.clearRect(0, 0, w, h);
-    glow.setTransform(1, 0, 0, 1, -ox, -oy);
+    glow.clearRect(0, 0, g.w, g.h);
+    glow.setTransform(1, 0, 0, 1, -g.x, -g.y);
     // Leuchtende Fenster in Tiefenreihenfolge; Vorderes stanzt Dahinterliegendes aus.
-    let lit = false;
+    g.lit = false;
     for (const it of this.items) {
-      if (it.x1 < left || it.x0 > right || it.y1 < top || it.y0 > bottom) continue;
-      const s = it.view ? it.view.sprite : it.sprite;
-      if (!s) continue;
-      if (lit) {
+      if (it.x1 < g.x || it.x0 > right || it.y1 < g.y || it.y0 > bottom) continue;
+      const s = it.view ? it.view.still : it.sprite;
+      // Verworfene Bilder haben keine Pixel mehr.
+      if (!s || s.width === 0) continue;
+      if (g.lit) {
         glow.globalCompositeOperation = 'destination-out';
-        if (it.view) this.drawStrip(glow, it, 'color');
+        if (it.view) this.drawStrip(glow, it, s, 'color');
         else glow.drawImage(s.color, it.dx - s.originX, it.dy - s.originY);
       }
       if (s.glow && it.view) {
         glow.globalCompositeOperation = 'source-over';
-        this.drawStrip(glow, it, 'glow');
-        lit = true;
+        this.drawStrip(glow, it, s, 'glow');
+        g.lit = true;
       }
     }
-    if (lit) {
+  }
+
+  private drawNight(ox: number, oy: number, w: number, h: number, left: number, top: number, right: number, bottom: number, night: number): void {
+    const { art, glowState } = this;
+    this.updateGlow(ox, oy, w, h);
+    if (glowState.lit) {
       art.globalAlpha = Math.min(1, night * 1.1);
-      art.drawImage(this.glowBuffer, 0, 0, w, h, ox, oy, w, h);
+      art.drawImage(this.glowBuffer, ox - glowState.x, oy - glowState.y, w, h, ox, oy, w, h);
     }
     art.globalCompositeOperation = 'lighter';
     for (const v of this.views.values()) {
@@ -1125,7 +1249,7 @@ export class KingdomScene {
       if (b.buildLeft > 0) {
         const y = foot - 5 * k;
         drawBar(ctx, cx - (BAR_WIDTH >> 1) * k, y, k, b.buildTotal > 0 ? 1 - b.buildLeft / b.buildTotal : 0, b.buildLeft, v.waiting);
-      } else if (b.level > 0 && !this.placement && zoom >= 1.45 && BUILDING_MAP[b.type].category !== 'decor') {
+      } else if (b.level > 0 && !v.monument && !this.placement && zoom >= 1.45 && BUILDING_MAP[b.type].category !== 'decor') {
         const pill = levelPill(b.level, v.mark);
         this.stamp(pill, cx - Math.round((pill.width * k) / 2), foot - 7 * k, k);
       }
@@ -1220,6 +1344,7 @@ export class KingdomScene {
   }
 
   private tapView(v: View): void {
+    if (v.monument) return this.options.onTapWonder?.(v.monument.id);
     if (v.b.level === 0 && this.options.onTapConstruction) {
       const s = this.screenOf(v.uid);
       if (s) this.particles.emit('chip', this.camera.toWorldX(s.x), this.camera.toWorldY(s.y), 10);

@@ -21,7 +21,7 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
   // ── Bauen und Wohnen ──
   a('builder', 'Stein auf Stein', 'lifetime.built', [10, 40, 120, 400], [e('build.speed', 0.02)], 'Errichte {n} Gebäude.'),
   a('upgrader', 'Noch ein Stockwerk', 'lifetime.upgraded', [10, 75, 300, 1_000], [e('build.cost', -0.005)], 'Baue {n} Mal ein Gebäude weiter aus.'),
-  a('population', 'Es wird voll im Tal', 'pop', [25, 120, 450, 1_200, 3_000], [e('pop.cap', 0.01)], 'Beherberge {n} Einwohner.'),
+  a('population', 'Es wird voll im Tal', 'pop', [25, 120, 450, 1_200, 3_000], [e('pop.cap', 0.01)], 'Beherberge {n} Bewohner.'),
   a('immigrants', 'Willkommen, willkommen', 'lifetime.immigrants', [60, 500, 3_000, 12_000], [e('pop.growth', 0.03)], 'Empfange {n} Neuankömmlinge am Tor.'),
   a('happiness', 'Lachen auf den Gassen', 'happiness', [65, 75, 85, 95], [e('happiness.flat', 0.5)], 'Erreiche eine Zufriedenheit von {n}.'),
   a('security', 'Ruhige Nächte', 'security', [30, 150, 800, 4_000], [e('military.defense', 0.01)], 'Bringe es auf {n} Sicherheit.'),
@@ -47,6 +47,7 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
   a('make_books', 'Tinte an den Ärmeln', 'lifetime.produced.books', [50, 800, 10_000, 120_000], [e('prod.res.books', 0.02)], 'Vervielfältige {n} Bücher.'),
   a('make_marble', 'Weiße Adern', 'lifetime.produced.marble', [100, 2_000, 25_000, 300_000], [e('prod.res.marble', 0.02)], 'Gewinne {n} Marmor.'),
   a('make_jewelry', 'Funkeln im Schaukasten', 'lifetime.produced.jewelry', [25, 300, 3_000, 30_000], [e('prod.res.jewelry', 0.02)], 'Fertige {n} Schmuckstücke.'),
+  a('make_regalia', 'Der Glanz der Krone', 'lifetime.produced.regalia', [10, 200, 2_000, 20_000], [e('prod.res.regalia', 0.02), e('prod.res.brocade', 0.02)], 'Fertige {n} Reichsinsignien.'),
 
   // ── Handel ──
   a('trade_gold', 'Klingende Kassen', 'lifetime.traded.gold', [5_000, 100_000, 2_500_000, 50_000_000], [e('trade.sell', 0.005)], 'Bewege {n} Gold im Handel.'),
@@ -58,7 +59,7 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
   // ── Jenseits der Grenzen ──
   a('explorer', 'Weiße Flecken', 'lifetime.explored', [1, 4, 8, 24], [e('expedition.speed', 0.02)], 'Erkunde {n} Regionen.'),
   a('claims', 'Unter einem Banner', 'region.claimed', [1, 3, 5, 8], [e('prod.cat.regional', 0.02)], 'Erschließe in einer Dynastie {n} Regionen.'),
-  a('expeditions', 'Schlamm an den Stiefeln', 'lifetime.expeditions', [3, 20, 80, 300], [e('expedition.loot', 0.02)], 'Schließe {n} Expeditionen ab.'),
+  a('expeditions', 'Schlamm an den Stiefeln', 'lifetime.expeditions', [3, 20, 80, 300], [e('expedition.loot', 0.02)], 'Schließe {n} Feldzüge ab.'),
   a('victories', 'Banner im Wind', 'lifetime.victories', [3, 25, 100, 350], [e('military.attack', 0.01)], 'Erringe {n} Siege.'),
   a('defender', 'Nicht durch dieses Tor', 'lifetime.raidsRepelled', [1, 10, 40, 150], [e('military.defense', 0.01)], 'Wehre {n} Überfälle ab.'),
   a('army', 'Der Boden bebt', 'army.power', [150, 1_200, 6_000, 25_000], [e('military.upkeep', -0.01)], 'Stelle ein Heer mit Stärke {n} auf.'),

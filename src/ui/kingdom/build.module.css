@@ -1,10 +1,11 @@
 /* ── Baumenü ── */
 .tabs { position: sticky; top: 0; z-index: 3; margin: 0 -10px; background: var(--wood); box-shadow: 0 3px 0 var(--wood-dark); }
-.list { display: grid; gap: 9px; padding-top: 12px; }
+.list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 9px; padding-top: 12px; }
 .card { --frame: var(--paper-line); position: relative; margin: 3px; padding: 9px; background: #f8edd2;
   box-shadow: inset 0 -4px 0 #e8d6ae, 0 -3px 0 var(--frame), 0 3px 0 var(--frame), -3px 0 0 var(--frame), 3px 0 0 var(--frame); }
 .card[data-rank='0'] { --frame: var(--wood-light); }
 .card[data-rank='2'], .card[data-rank='3'] { background: #e6d6b0; box-shadow: 0 -3px 0 var(--frame), 0 3px 0 var(--frame), -3px 0 0 var(--frame), 3px 0 0 var(--frame); }
+.card[data-wanted] { --frame: var(--gold-dark); background: #fff1c4; }
 .ribbon { display: flex; align-items: center; gap: 6px; margin: -9px -9px 9px; padding: 5px 10px 6px; background: var(--gold); color: #45290a; font-weight: 700; font-size: 15px; line-height: 1.15; }
 .head { position: relative; display: flex; align-items: center; gap: 11px; width: 100%; padding: 0 22px 0 0; border: 0; background: none; text-align: left; cursor: pointer; }
 .plate { position: relative; flex: none; display: grid; place-items: end center; width: 92px; height: 80px; padding-bottom: 4px; background: linear-gradient(#a8cfdc 0 38%, #7dad55 38% 44%, #6f9e48 44%); box-shadow: inset 0 0 0 3px #4c6b34; }

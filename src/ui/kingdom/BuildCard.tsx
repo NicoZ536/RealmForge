@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { MAP } from '../../game/data/balance';
 import { RECIPE_MAP } from '../../game/data/recipes';
 import { PROFESSION_MAP } from '../../game/data/professions';
@@ -27,8 +27,10 @@ function siteNotes(def: BuildingDef): string[] {
 }
 
 /** Bauplan: das Wichtigste auf einen Blick, Einzelheiten nach Antippen. */
-export function BuildCard({ entry, reason }: { entry: BuildEntry; /** Anlass einer Empfehlung. */ reason?: string }) {
+export function BuildCard({ entry, reason, wanted }: { entry: BuildEntry; /** Anlass einer Empfehlung. */ reason?: string; /** Hierher wurde geführt: hervorheben und zeigen. */ wanted?: boolean }) {
   const state = useGame();
+  const card = useRef<HTMLElement>(null);
+  useEffect(() => { if (wanted) card.current?.scrollIntoView?.({ block: 'center' }); }, [wanted]);
   const [open, setOpen] = useState(false);
   const { def, count, max, cost, rank } = entry;
   const locked = rank === 3;
@@ -38,7 +40,7 @@ export function BuildCard({ entry, reason }: { entry: BuildEntry; /** Anlass ein
   const claimed = def.region ? state.regions[def.region].status === 'claimed' : false;
 
   return (
-    <article className={css.card} data-rank={rank} data-testid={`plan-${def.id}`}>
+    <article className={css.card} data-rank={rank} data-wanted={wanted || undefined} ref={card} data-testid={`plan-${def.id}`}>
       {reason && <p className={css.ribbon}><Icon name="ui:star" size={16} />{reason}</p>}
       <button type="button" className={css.head} aria-expanded={open} onClick={() => setOpen(!open)}>
         <span className={css.plate}><BuildingSprite type={def.id} width={84} height={72} dim={locked} />{locked && <Icon name="ui:lock" size={24} className={css.lock!} />}</span>

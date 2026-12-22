@@ -17,6 +17,7 @@ import { EXPEDITION_MAP, TROOP_MAP } from '../game/data/troops';
 import { derived, touch } from '../game/engine/derived';
 import { workerSlots } from '../game/engine/staffing';
 import { createGame } from '../game/engine/state';
+import { refreshRecipes } from '../game/systems/buildings';
 import { troopCount } from '../game/systems/military';
 import { changePopulation } from '../game/systems/population';
 import type { Building, BuildingStatus, Cost, GameState } from '../game/types';
@@ -123,7 +124,8 @@ function checkBuilding(raw: unknown, index: number, taken: Set<number>, fresh: (
   fix('buildLeft', b.level === 0 ? Math.max(b.buildLeft, b.buildLeft > 0 ? 0 : 1) : Math.max(0, b.buildLeft));
   fix('buildTotal', Math.max(b.buildTotal, b.buildLeft));
   if (b.paid !== null && !isCost(b.paid)) fix('paid', null);
-  if (b.recipe !== null && !(has(RECIPE_MAP, b.recipe) && def.recipes?.includes(b.recipe))) fix('recipe', def.recipes?.[0] ?? null);
+  if (b.batchPaid && !isCost(b.batchPaid)) fix('batchPaid', null);
+  if (b.recipe !== null && !(has(RECIPE_MAP, b.recipe) && def.recipes?.includes(b.recipe))) fix('recipe', null);
   b.queue = filterList(b.queue, def.name, report, (o) => has(RECIPE_MAP, o.recipe) && !!def.recipes?.includes(o.recipe) && Number.isInteger(o.remaining) && (o.remaining > 0 || o.remaining === -1));
   return b;
 }
@@ -140,7 +142,7 @@ export function validateState(input: unknown): Validated {
   if (input.version !== SAVE_VERSION) throw broken('unpassende Version');
   if (!isDict(input.resources)) throw broken('Die Vorräte fehlen');
   if (!Array.isArray(input.buildings)) throw broken('Die Gebäude fehlen');
-  if (!isDict(input.population)) throw broken('Die Bevölkerung fehlt');
+  if (!isDict(input.population)) throw broken('Die Angaben zum Volk fehlen');
   if (!isDict(input.map) || !isNum(input.map.seed)) throw broken('Die Landkarte fehlt');
 
   const template = createGame({
@@ -179,9 +181,10 @@ export function validateState(input: unknown): Validated {
   prune(state.wonders, template.wonders, 'Weltwunder', report);
   prune(state.military.troops, TROOP_MAP, 'Truppen', report);
   nonNegative(state.military.troops, 'Truppen', report, true);
-  nonNegative(state.military.expeditionsDone, 'Expeditionen', report, true);
+  nonNegative(state.military.expeditionsDone, 'Feldzüge', report, true);
   nonNegative(state.population.training, 'Ausbildung', report, true);
   nonNegative(state.gather.tools, 'Werkzeuge', report, true);
+  nonNegative(state.gather.rest, 'Angesammeltes', report, false, 1);
   nonNegative(state.talents, 'Talente', report, true);
   for (const [id, rank] of Object.entries(state.talents)) {
     if (has(TALENT_MAP, id)) continue;
@@ -199,7 +202,7 @@ export function validateState(input: unknown): Validated {
   const pop = state.population;
   for (const [key, min, max] of [['happiness', 0, 100], ['foodSupply', 0, 1], ['waterSupply', 0, 1], ['growthProgress', -1, 1]] as const) {
     const fixed = clamp(pop[key], min, max);
-    if (fixed !== pop[key]) { pop[key] = fixed; report(`Bevölkerung: „${key}“ berichtigt`); }
+    if (fixed !== pop[key]) { pop[key] = fixed; report(`Volk: „${key}“ berichtigt`); }
   }
 
   // ── Gebäude ──
@@ -259,12 +262,14 @@ export function validateState(input: unknown): Validated {
   const { expedition } = military;
   if (expedition !== null && !(isDict(expedition) && has(EXPEDITION_MAP, expedition.id) && isSquad(expedition.troops) && isNum(expedition.left) && isNum(expedition.total))) {
     military.expedition = null;
-    report('Verschollene Expedition aufgelöst');
+    report('Verschollener Feldzug aufgelöst');
   }
   for (const wonder of Object.values(state.wonders)) whole(wonder, 'stage', 0, 100);
   state.log = filterList(state.log, 'Chronik', report, (l) => isNum(l.id) && isNum(l.at) && isText(l.icon) && isText(l.text) && isText(l.tone));
   state.tutorialSeen = filterList(state.tutorialSeen, 'Hinweise', report, isText);
   state.economy.goldHistory = filterList(state.economy.goldHistory, 'Goldverlauf', report, isNum);
+  const sums = (record: unknown): boolean => isDict(record) && Object.values(record).every((n) => isNum(n) && n >= 0);
+  state.economy.goldBook = filterList(state.economy.goldBook, 'Kassenbuch', report, (p) => isNum(p.at) && sums(p.income) && sums(p.expense));
   state.prestige.chronicle = filterList(state.prestige.chronicle, 'Ahnentafel', report, (c) => isText(c.ruler) && isText(c.kingdom) && isNum(c.points));
 
   if (state.prestige.heritage !== null && !isText(state.prestige.heritage)) { state.prestige.heritage = null; report('Unlesbare Erbschaft entfernt'); }
@@ -272,6 +277,7 @@ export function validateState(input: unknown): Validated {
   // ── Zusammenhänge ──
   if (state.nextId < highest || !Number.isInteger(state.nextId)) { state.nextId = Math.ceil(highest); report('Kennungszähler berichtigt'); }
   touch(state);
+  refreshRecipes(state);
   // Ein Heer, das größer ist als das Volk, ist zulässig; nur Arbeiter dürfen nicht doppelt vergeben sein.
   const { assigned } = derived(state);
   if (assigned > 0 && assigned + troopCount(state) > pop.total) {

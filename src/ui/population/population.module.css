@@ -237,3 +237,13 @@ button.lever:active { background: #fff1c4; }
 
 .nobody { display: grid; justify-items: center; gap: 14px; margin: 12px 3px; padding: 22px 18px; background: #f8edd2; box-shadow: inset 0 -3px 0 #e8d6ae, 0 -3px 0 var(--wood-light), 0 3px 0 var(--wood-light), -3px 0 0 var(--wood-light), 3px 0 0 var(--wood-light); text-align: center; font-size: 17px; }
 .nobody > div { display: flex; gap: 12px; }
+
+/* ── Schmale Anzeigen ── */
+@container (max-width: 350px) {
+  .freeCount { min-width: 0; }
+  .views button { padding: 2px 3px; font-size: 14px; gap: 3px; }
+  .workHead { gap: 6px; }
+  .stepperValue { min-width: 36px; padding: 0 1px; }
+  .nicheName { min-height: 26px; white-space: normal; text-align: center; }
+  .nicheCount { font-size: 15px; }
+}

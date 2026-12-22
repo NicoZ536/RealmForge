@@ -1,0 +1,12 @@
+.scene { position: absolute; inset: 0; overflow: hidden; background: #2f78c4; }
+.scene[data-part='dawn'] { background: #3f5aa8; }
+.scene[data-part='dusk'] { background: #2c2a68; }
+.scene[data-part='night'] { background: #0b0d2c; }
+/* Zwei CSS-Pixel je Kunstpixel, unten verankert: Hohe Bildschirme zeigen mehr Himmel. */
+.canvas { position: absolute; bottom: 0; left: 50%; width: 528px; height: 960px; margin-left: -264px; image-rendering: pixelated; opacity: 0; transition: opacity 0.6s; }
+.canvas[data-ready='true'] { opacity: 1; }
+@media (max-height: 740px) { .canvas { bottom: -44px; } }
+
+.logo { position: relative; width: min(372px, 100%); }
+.logo img { width: 100%; height: auto; image-rendering: pixelated; }
+.claim { position: absolute; left: 0; right: 0; top: 86.4%; transform: translateY(-50%); color: #ffeec2; font: 500 20px/1 var(--font-title); letter-spacing: 0.02em; text-align: center; text-shadow: 0 2px 0 #4a1220; }

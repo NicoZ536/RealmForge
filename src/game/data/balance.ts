@@ -36,12 +36,12 @@ export const STORAGE = {
   base: { basic: 200, raw: 120, processed: 120, rare: 25 } as Record<ResourceCategory, number>,
   goldBase: 600,
   /** Prozentualer Bonus pro Zeitalter auf alle Lager. */
-  perAge: 0.15,
+  perAge: 0.2,
 } as const;
 
 export const BUILD = {
   levelCapByAge: [3, 5, 7, 9, 11, 13, 15] as readonly number[],
-  defaultOutputGrowth: 1.36,
+  defaultOutputGrowth: 1.31,
   baseSlots: 1,
   /** Rathausstufen, ab denen ein weiterer Bautrupp verfügbar ist. */
   slotTownhallLevels: [3, 6, 10] as readonly number[],
@@ -146,7 +146,7 @@ export const GATHER = {
   critChance: 0.05,
   critPower: 5,
   /** Ertrag = base * (1 + tool) * growth^tool + Sekundenanteil der Produktion. */
-  toolGrowth: 1.22,
+  toolGrowth: 1.07,
   maxTool: 25,
   productionSeconds: 0.2,
   zealPerTap: 2.5,

@@ -42,6 +42,7 @@
  *   openSheet(name, params) · closeSheet(id?) · closeAllSheets()             Stapel in ui.sheets, letzter Eintrag liegt oben; Namen: SheetMap
  *   useDialog()                      DialogEntry | null – der jetzt fällige: confirm, offline (OfflineReport), ageUp, levelUp, battle, event.
  *                                    Anzeigen und mit closeDialog(id) abräumen; bei kind 'confirm' closeDialog(id, true|false).
+ *   openEvent(uid)                   legt ein mit „Später“ verschobenes Ereignis (state.events.pending) erneut vor
  *   await confirm({title, text, confirm?, cancel?, danger?, icon?}) → boolean
  *   toast(text, {tone?, icon?, goto?, sound?}) · dismissToast(id)            höchstens drei, gleiche Texte zählen hoch (count)
  *
@@ -57,6 +58,7 @@
  *                                    Töne, Toasts und Dialoge dazu erzeugt die Laufzeit bereits selbst.
  *   usePwa()                         {updateReady, offlineReady}; Knopf „Aktualisieren“: updateApp()
  *   shouldSuggestInstall(), isStandalone(), tryLockPortrait()
+ *   loadFlag(name) · saveFlag(name, wert)   kleine dauerhafte Merker, z. B. weggetippte Hinweise (Promise)
  */
 import { useSyncExternalStore } from 'react';
 import { applyUpdate, pwa, type PwaState } from '../services/pwa';
@@ -68,13 +70,13 @@ export { session, useSession, type Phase, type SessionState } from './session';
 export { onSignal } from './signals';
 export { settings, updateSettings, useSettings } from './settings';
 export {
-  cancelPlacement, closeAllSheets, closeDialog, closeSheet, confirm, dismissToast, goto, movePlacement, openScreen, openSheet, rotatePlacement, ROUTES,
+  cancelPlacement, closeAllSheets, closeDialog, closeSheet, confirm, dismissToast, goto, movePlacement, openEvent, openScreen, openSheet, rotatePlacement, ROUTES,
   setTab, toast, ui, useDialog, useUi,
   type ConfirmOptions, type DialogEntry, type Placement, type ScreenId, type SheetEntry, type SheetMap, type SheetName, type Toast, type ToastOptions, type Tone, type UiState,
 } from './ui';
 export type { OfflineReport } from './offline';
 export type { BackupInfo, BackupReason, SlotId, SlotMeta } from '../services/storage';
-export { SLOTS } from '../services/storage';
+export { loadFlag, saveFlag, SLOTS } from '../services/storage';
 export { copyText, shareExport, type ExportFile } from '../services/transfer';
 export { isIos, isStandalone, registerPwa, shouldSuggestInstall, tryLockPortrait } from '../services/pwa';
 export { audio, type SfxName } from '../audio';

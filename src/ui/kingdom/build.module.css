@@ -1,0 +1,35 @@
+/* ── Baumenü ── */
+.tabs { position: sticky; top: 0; z-index: 3; margin: 0 -10px; background: var(--wood); box-shadow: 0 3px 0 var(--wood-dark); }
+.list { display: grid; gap: 9px; padding-top: 12px; }
+.card { --frame: var(--paper-line); position: relative; margin: 3px; padding: 9px; background: #f8edd2;
+  box-shadow: inset 0 -4px 0 #e8d6ae, 0 -3px 0 var(--frame), 0 3px 0 var(--frame), -3px 0 0 var(--frame), 3px 0 0 var(--frame); }
+.card[data-rank='0'] { --frame: var(--wood-light); }
+.card[data-rank='2'], .card[data-rank='3'] { background: #e6d6b0; box-shadow: 0 -3px 0 var(--frame), 0 3px 0 var(--frame), -3px 0 0 var(--frame), 3px 0 0 var(--frame); }
+.ribbon { display: flex; align-items: center; gap: 6px; margin: -9px -9px 9px; padding: 5px 10px 6px; background: var(--gold); color: #45290a; font-weight: 700; font-size: 15px; line-height: 1.15; }
+.head { position: relative; display: flex; align-items: center; gap: 11px; width: 100%; padding: 0 22px 0 0; border: 0; background: none; text-align: left; cursor: pointer; }
+.plate { position: relative; flex: none; display: grid; place-items: end center; width: 92px; height: 80px; padding-bottom: 4px; background: linear-gradient(#a8cfdc 0 38%, #7dad55 38% 44%, #6f9e48 44%); box-shadow: inset 0 0 0 3px #4c6b34; }
+.card[data-rank='3'] .plate { background: #b7a985; box-shadow: inset 0 0 0 3px #93845f; }
+.lock { position: absolute; right: 4px; top: 5px; }
+.info { flex: 1; min-width: 0; display: grid; gap: 4px; }
+.name { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
+.name b { font: 500 20px/1.05 var(--font-title); }
+.name small { font: 500 16px/1 var(--font-title); color: var(--ink-2); }
+.stat { display: flex; align-items: center; gap: 6px; font-size: 15px; line-height: 1.15; }
+.more { position: absolute; top: 1px; right: -2px; opacity: 0.85; }
+.details { display: grid; gap: 8px; margin-top: 9px; padding-top: 9px; border-top: 3px solid #e3d1a6; }
+.details ul { display: grid; gap: 3px; color: var(--ink-2); font-size: 15px; }
+.buy { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 8px; margin-top: 9px; }
+.buy > div { display: grid; justify-items: start; gap: 6px; }
+.lack { grid-column: 1 / -1; color: var(--bad-ink); font-weight: 700; font-size: 15px; line-height: 1.2; }
+.reason { display: flex; align-items: center; gap: 7px; margin-top: 9px; font-weight: 700; font-size: 15px; line-height: 1.2; color: var(--ink-2); }
+.foot { padding: 6px 12px; text-align: center; color: var(--ink-2); font-size: 15px; }
+.upgrade { display: flex; align-items: center; gap: 11px; width: calc(100% - 6px); margin: 3px; padding: 9px; border: 0; background: #fff1c4; text-align: left; cursor: pointer;
+  box-shadow: inset 0 -4px 0 #ecd795, 0 -3px 0 var(--gold-dark), 0 3px 0 var(--gold-dark), -3px 0 0 var(--gold-dark), 3px 0 0 var(--gold-dark); }
+.upgrade > span:nth-child(2) { flex: 1; min-width: 0; display: grid; gap: 4px; font-size: 15px; line-height: 1.2; }
+.upgrade b { font: 500 20px/1.05 var(--font-title); }
+
+/* ── Warenfluss ── */
+.flow { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 10px; padding: 7px 10px; background: #ead9b0; }
+.flow small { font-size: 15px; color: var(--ink-2); }
+.good { display: inline-flex; align-items: center; gap: 4px; }
+.good b { font: 500 18px/1 var(--font-title); }

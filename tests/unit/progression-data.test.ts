@@ -128,7 +128,7 @@ describe('Technologien', () => {
   });
 
   it('hält die Forschungsdauer im vorgesehenen Rahmen je Zeitalter', () => {
-    const range: Record<number, [number, number]> = { 1: [1, 3], 2: [5, 20], 3: [20, 60], 4: [60, 180], 5: [180, 360], 6: [300, 600] };
+    const range: Record<number, [number, number]> = { 1: [5, 20], 2: [15, 60], 3: [60, 200], 4: [200, 650], 5: [1000, 2000], 6: [1200, 2400] };
     for (const t of TECHS) {
       const [min, max] = range[t.age]!;
       expect(t.time / 60, t.id).toBeGreaterThanOrEqual(min);

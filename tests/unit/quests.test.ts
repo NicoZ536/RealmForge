@@ -99,13 +99,13 @@ describe('Hauptquests', () => {
     jumpTo(state, 'm_woodhouses');
     const template = state.buildings[1]!;
     state.buildings.push({ ...template, uid: 50, type: 'woodhouse' }, { ...template, uid: 51, type: 'woodhouse' });
-    state.population.total = 30;
+    state.population.total = 45;
     touch(state);
     check(state);
     expect(mainQuest(state)?.progress.done).toBe(true);
     state.population.total = 10;
     check(state);
-    expect(mainQuest(state)?.progress).toEqual({ done: true, objectives: expect.arrayContaining([expect.objectContaining({ value: 28, target: 28, done: true })]) });
+    expect(mainQuest(state)?.progress).toEqual({ done: true, objectives: expect.arrayContaining([expect.objectContaining({ value: 40, target: 40, done: true })]) });
     expect(claimQuest(state, 'm_woodhouses').ok).toBe(true);
     expect(seen('questReady')).toHaveLength(1);
   });

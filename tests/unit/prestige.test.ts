@@ -129,8 +129,8 @@ describe('Dynastien', () => {
     expect(state.prestige.chronicle).toEqual([{ ruler: 'Berta', kingdom: 'Altreich', age: 6, level: 45, points, playtime: 90000 }]);
     expect(getMetric(state, 'wonder.stages')).toBe(0);
     // Startvorteile, begrenzt durch Lager und Wohnraum.
-    expect(state.resources.wood).toBe(325);
-    expect(state.resources.planks).toBe(75);
+    expect(state.resources.wood).toBe(capacity(state, 'wood'));
+    expect(state.resources.planks).toBe(200);
     expect(state.research.done).toEqual(['flax', 'charcoal'].filter((t) => TECH_MAP[t]));
     expect(state.population.total).toBeGreaterThan(3);
     expect(state.population.total).toBeLessThanOrEqual(derived(state).popCap);
@@ -162,13 +162,13 @@ describe('Vermächtnisse', () => {
     state.prestige.points = 30;
     const base = mod(state, 'prod.all');
     expect(buyPerk(state, 'heir_labour')).toEqual({ ok: true, value: 1 });
-    expect(mod(state, 'prod.all')).toBeCloseTo(base + 0.06);
+    expect(mod(state, 'prod.all')).toBeCloseTo(base + 0.2);
     expect(state.prestige.points).toBe(28);
     expect(buyPerk(state, 'handed_down').ok).toBe(false);
     expect(buyPerk(state, 'gibts_nicht').ok).toBe(false);
     const wood = state.resources.wood;
     expect(buyPerk(state, 'full_coffers').ok).toBe(true);
-    expect(state.resources.wood).toBe(wood + 60);
+    expect(state.resources.wood).toBe(wood + 120);
     expect(buyPerk(state, 'stewards_oath').ok).toBe(true);
     expect(buyPerk(state, 'stewards_oath').ok).toBe(false);
   });

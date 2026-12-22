@@ -172,6 +172,12 @@ export function pushDialog(dialog: NewDialog): number {
   return id;
 }
 
+/** Legt ein aufgeschobenes Ereignis erneut zur Entscheidung vor. */
+export function openEvent(uid: number): void {
+  audio.play('open');
+  pushDialog({ kind: 'event', uid });
+}
+
 /** Schließt einen Dialog; bei Rückfragen ist `answer` die Entscheidung. */
 export function closeDialog(id: number, answer = false): void {
   const resolve = answers.get(id);

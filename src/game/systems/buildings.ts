@@ -10,6 +10,7 @@ import { emit } from '../engine/signals';
 import { slotsOf } from '../engine/staffing';
 import { inTerritory, terrainAt } from '../engine/world';
 import { freeCitizens } from './population';
+import { activeRecipe, batchInputs } from './production';
 import { grantXp } from './progression';
 
 const fail = (error: string): { ok: false; error: string } => ({ ok: false, error });
@@ -339,12 +340,23 @@ export function availableRecipes(state: GameState, b: Building): RecipeId[] {
   });
 }
 
+/** Ändert die Auftragslage; wechselt dadurch die Ware, wird der angefangene Durchlauf erstattet und verworfen. */
+function rearrange(state: GameState, b: Building, change: () => void): void {
+  const before = activeRecipe(b);
+  const inputs = before && b.running ? batchInputs(state, b, before) : null;
+  change();
+  if (!inputs || activeRecipe(b) === before) return;
+  gainAll(state, inputs);
+  b.running = false;
+  b.progress = 0;
+}
+
 /** Legt das Standardrezept fest, das bei leerer Warteschlange unbegrenzt läuft. */
 export function setRecipe(state: GameState, uid: number, recipe: RecipeId): ActionResult {
   const b = findBuilding(state, uid);
   if (!b) return fail('Gebäude nicht gefunden');
   if (!availableRecipes(state, b).includes(recipe)) return fail('Rezept nicht verfügbar');
-  b.recipe = recipe;
+  rearrange(state, b, () => { b.recipe = recipe; });
   return { ok: true, value: undefined };
 }
 
@@ -356,14 +368,14 @@ export function enqueueOrder(state: GameState, uid: number, recipe: RecipeId, ti
   if (!availableRecipes(state, b).includes(recipe)) return fail('Rezept nicht verfügbar');
   if (b.queue.length >= MAX_ORDERS) return fail('Warteschlange ist voll');
   if (!Number.isInteger(times) || times < 1) return fail('Ungültige Anzahl');
-  b.queue.push({ recipe, remaining: times });
+  rearrange(state, b, () => { b.queue.push({ recipe, remaining: times }); });
   return { ok: true, value: undefined };
 }
 
 export function removeOrder(state: GameState, uid: number, index: number): ActionResult {
   const b = findBuilding(state, uid);
   if (!b?.queue[index]) return fail('Auftrag nicht gefunden');
-  b.queue.splice(index, 1);
+  rearrange(state, b, () => { b.queue.splice(index, 1); });
   return { ok: true, value: undefined };
 }
 

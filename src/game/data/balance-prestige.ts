@@ -2,7 +2,7 @@
 export const PRESTIGE = {
   minAge: 4,
   /** Sockelpunkte je erreichtem Zeitalter. */
-  agePoints: [0, 0, 0, 0, 4, 12, 26] as readonly number[],
+  agePoints: [0, 0, 0, 0, 8, 22, 44] as readonly number[],
   /** Punkte = Faktor * Wert^Exponent. */
   level: { factor: 0.6, exponent: 0.6 },
   techs: { factor: 0.32, exponent: 0.65 },

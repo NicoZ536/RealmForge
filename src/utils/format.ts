@@ -7,11 +7,15 @@ function digitsFor(scaled: number): number {
   return scaled < 10 ? 2 : scaled < 100 ? 1 : 0;
 }
 
+let compactFrom = 10_000;
+/** Einstellung „Zahlen ausschreiben“: Kürzel erst ab hunderttausend statt ab zehntausend; mehr Ziffern fassen die Leisten nicht. */
+export const setNumberFormat = (format: 'short' | 'full'): void => { compactFrom = format === 'full' ? 100_000 : 10_000; };
+
 /** Kompakte Zahl für enge Stellen: 1.234 · 12,3K · 4,56M. Rundet ab, damit nie mehr angezeigt wird als vorhanden. */
 export function short(value: number): string {
   const sign = value < 0 ? '−' : '';
   const v = Math.abs(value);
-  if (v < 10_000) return sign + de(Math.floor(v + 1e-6), 0);
+  if (v < compactFrom) return sign + de(Math.floor(v + 1e-6), 0);
   for (const [size, unit] of COMPACT) {
     if (v >= size) {
       const scaled = v / size;

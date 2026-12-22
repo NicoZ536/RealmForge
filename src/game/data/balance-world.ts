@@ -44,9 +44,9 @@ export const EQUIPMENT = {
   cost: { gold: 250, iron: 25, leather: 15 } as Cost,
   growth: 1.75,
   goldGrowth: 2.1,
-  /** Ab der zweiten Stufe braucht es echte Schmiedewaffen. */
+  /** Ab der dritten Stufe (Handelszeitalter) braucht es echte Schmiedewaffen. */
   weapons: 8,
-  weaponsFrom: 1,
+  weaponsFrom: 2,
 } as const;
 
 export const BATTLE = {

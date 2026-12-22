@@ -23,7 +23,7 @@ function rich(age: AgeIndex): GameState {
   touch(state);
   return state;
 }
-const finish = (state: GameState) => { for (let i = 0; i < 6000 && currentExploration(state); i++) tickRegions(state, 1); };
+const finish = (state: GameState) => { for (let i = 0; i < 20000 && currentExploration(state); i++) tickRegions(state, 1); };
 const take = (state: GameState, id: RegionId) => {
   expect(exploreRegion(state, id)).toEqual({ ok: true, value: undefined });
   finish(state);

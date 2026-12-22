@@ -1,9 +1,11 @@
 import { audio } from '../audio';
 import type { Settings } from '../game/types';
 import { DEFAULT_SETTINGS, loadSettings, sanitizeSettings, saveSettings } from '../services/storage';
+import { setNumberFormat } from '../utils/format';
 import { createStore, useStore } from './observable';
 
 export const settings = createStore<Settings>(DEFAULT_SETTINGS);
+settings.subscribe(() => setNumberFormat(settings.get().numberFormat));
 
 export function useSettings(): Settings;
 export function useSettings<S>(selector: (settings: Settings) => S): S;

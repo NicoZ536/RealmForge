@@ -1,4 +1,3 @@
-import { computeRates } from '../../game/engine/rates';
 import { capacity } from '../../game/engine/resources';
 import type { ResourceId } from '../../game/types';
 import { growthPerMinute, popCap } from '../../game/systems/population';
@@ -6,6 +5,7 @@ import { xpForNext } from '../../game/systems/progression';
 import { openScreen, openSheet, useGame } from '../../store';
 import { rate, short } from '../../utils/format';
 import { RESOURCE_MAP } from '../../game/data/resources';
+import { analyse } from '../economy/insight';
 import { AnimatedNumber, Icon } from '../kit';
 
 const SHOWN: readonly ResourceId[] = ['gold', 'wood', 'stone', 'food'];
@@ -13,7 +13,8 @@ const SHOWN: readonly ResourceId[] = ['gold', 'wood', 'stone', 'food'];
 /** Dauerhaft sichtbare Kernwerte. Jede Zelle öffnet ihre Detailansicht. */
 export function TopBar() {
   const state = useGame();
-  const rates = computeRates(state);
+  // Beruhigte Raten: der Sekundenstatus einzelner Gebäude würde die Zahlen springen lassen.
+  const { rates } = analyse(state);
   const cap = popCap(state);
   const growth = growthPerMinute(state);
   return (

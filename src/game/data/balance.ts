@@ -94,6 +94,8 @@ export const HAPPINESS: {
   range: Record<HappinessFactorId, { min: number; max: number }>;
   tax: Record<TaxLevel, number>;
   beautyCap: number;
+  /** Anteil freier Bürger trotz offener Stellen, ab dem die Stimmung leidet. */
+  idleShare: number;
   securityPerPop: number;
 } = {
   base: 50,
@@ -111,6 +113,7 @@ export const HAPPINESS: {
   },
   tax: { 0: 10, 1: 5, 2: 0, 3: -8, 4: -18 },
   beautyCap: 12,
+  idleShare: 0.35,
   securityPerPop: 0.6,
 };
 

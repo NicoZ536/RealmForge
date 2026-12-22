@@ -57,7 +57,7 @@ export function WorkersTab({ state }: { state: GameState }) {
   const optimize = async () => {
     const yes = await confirm({
       title: 'Alle neu verteilen?', icon: 'ui:population', confirm: 'Neu verteilen',
-      text: 'Alle Arbeiter verlassen ihren Posten und werden nach dem Vorrang der Gebäude neu eingeteilt. Deine bisherige Verteilung geht verloren.',
+      text: 'Alle Arbeiter verlassen ihren Posten und werden nach der Priorität der Gebäude neu eingeteilt. Deine bisherige Verteilung geht verloren.',
     });
     if (!yes) return;
     const result = act(optimizeWorkers, { sound: 'place' });
@@ -96,7 +96,7 @@ export function WorkersTab({ state }: { state: GameState }) {
             ? <Button small onClick={() => goto('research')}>Forschung</Button>
             : <Toggle checked={auto} label="Automatische Zuteilung" onChange={(on) => act((st) => setAutoAssign(st, on), { sound: 'tap' })} />}
         </div>
-        <Button block small icon="ui:sort" onClick={() => void optimize()} disabled={staffed === 0} sub="Nach Vorrang der Gebäude">Alle neu verteilen</Button>
+        <Button block small icon="ui:sort" onClick={() => void optimize()} disabled={staffed === 0} sub="Nach Priorität der Gebäude">Alle neu verteilen</Button>
       </div>
 
       <div className={s.sticky}>
@@ -173,7 +173,7 @@ const WorkRow = memo(function WorkRow({ uid, type, name, level, region, professi
         <Icon name={`building:${type}`} size={48} />
         <span className={s.workText}>
           <b>{name}</b>
-          <span>Stufe {level}{region && `, ${region}`}{priority === 2 && <em> · Vorrang</em>}</span>
+          <span>Stufe {level}{region && `, ${region}`}{priority === 2 && <em> · Priorität</em>}</span>
           {text && <span className={s.yield} data-verdict={verdict}>{icon && <Icon name={icon} size={16} />}{text}</span>}
         </span>
       </button>

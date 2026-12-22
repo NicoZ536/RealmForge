@@ -323,7 +323,8 @@ export interface TechDef {
 
 export interface ResearchState {
   done: string[];
-  queue: { tech: string; progress: number }[]; // progress in Sekunden; Eintrag 0 aktiv
+  /** progress in Sekunden; Eintrag 0 aktiv. `paid` = gezahlter Preis für die Erstattung. */
+  queue: { tech: string; progress: number; paid?: Cost }[];
 }
 
 // ───────────────────────────── Bevölkerung ─────────────────────────────

@@ -40,7 +40,23 @@ export default defineConfig({
       },
     }),
   ],
-  build: { target: 'es2022', assetsInlineLimit: 0, chunkSizeWarningLimit: 900 },
+  build: {
+    target: 'es2022',
+    assetsInlineLimit: 0,
+    chunkSizeWarningLimit: 900,
+    // Bibliotheken und Spieldaten ändern sich selten: getrennt bleiben sie nach Aktualisierungen im Zwischenspeicher.
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            { name: 'react', test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/ },
+            { name: 'game', test: /src[\\/]game[\\/]/ },
+            { name: 'gfx', test: /src[\\/]gfx[\\/]/ },
+          ],
+        },
+      },
+    },
+  },
   test: {
     include: ['tests/unit/**/*.test.{ts,tsx}', 'tests/integration/**/*.test.{ts,tsx}'],
     environment: 'node',

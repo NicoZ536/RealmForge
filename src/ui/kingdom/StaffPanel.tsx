@@ -12,7 +12,7 @@ import css from './building.module.css';
 const RANKS: [Priority, string][] = [[0, 'Niedrig'], [1, 'Normal'], [2, 'Hoch']];
 const FACES = 10;
 
-/** Besetzung eines Gebäudes samt Vorrang bei der Verteilung. */
+/** Besetzung eines Gebäudes samt Priorität bei der Verteilung. */
 export function StaffPanel({ b }: { b: Building }) {
   const state = useGame();
   const def = BUILDING_MAP[b.type];
@@ -33,8 +33,8 @@ export function StaffPanel({ b }: { b: Building }) {
         <Stepper label={job.plural} value={b.workers} max={max} onChange={set} step={slots > 40 ? 5 : 1} format={(n) => `${n}/${slots}`} />
         {b.workers < max && <Button small variant="primary" onClick={() => set(max)} data-testid="fill">Alle</Button>}
       </div>
-      <div className={css.rank} role="radiogroup" aria-label="Vorrang bei der Verteilung">
-        <span>Vorrang</span>
+      <div className={css.rank} role="radiogroup" aria-label="Priorität bei der Verteilung">
+        <span>Priorität</span>
         {RANKS.map(([rank, name]) => <button key={rank} type="button" role="radio" aria-checked={b.priority === rank} onClick={() => act((s) => setPriority(s, b.uid, rank))}>{name}</button>)}
       </div>
     </Section>

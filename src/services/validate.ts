@@ -213,7 +213,7 @@ export function validateState(input: unknown): Validated {
 
   // ── Forschung, Effekte, Ereignisse, Aufgaben ──
   state.research.done = filterList(state.research.done, 'Forschung', report, (id) => has(TECH_MAP, id));
-  state.research.queue = filterList(state.research.queue, 'Laufende Forschung', report, (q) => has(TECH_MAP, q.tech) && isNum(q.progress) && q.progress >= 0);
+  state.research.queue = filterList(state.research.queue, 'Laufende Forschung', report, (q) => has(TECH_MAP, q.tech) && isNum(q.progress) && q.progress >= 0 && (q.paid === undefined || isCost(q.paid)));
   state.effects = filterList(state.effects, 'Wirkungen', report, (e) => isNum(e.id) && isText(e.name) && isNum(e.until) && isEffects(e.effects));
   state.events.pending = filterList(state.events.pending, 'Ereignisse', report, (e) => has(EVENT_MAP, e.event) && isNum(e.uid) && isNum(e.at));
   state.events.recent = filterList(state.events.recent, 'Vergangene Ereignisse', report, isText);

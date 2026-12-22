@@ -87,8 +87,7 @@ function present(signal: GameSignal): void {
     case 'battle': {
       const report = state?.military.reports.find((r) => r.id === signal.report);
       if (!report) break;
-      audio.play(report.victory ? 'battle_win' : 'battle_lose');
-      audio.haptic('heavy');
+      // Den Ausgang verkündet erst der Schlachtbericht nach dem Gefecht.
       pushDialog({ kind: 'battle', report: report.id });
       break;
     }

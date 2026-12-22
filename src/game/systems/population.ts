@@ -85,9 +85,9 @@ export function happinessBreakdown(state: GameState): HappinessPart[] {
   add('health', 'Gesundheit', lerp('health', (d.coverage.health ?? 0) / pop), 'Heilerhäuser');
 
   const trainingAvg = PROFESSION_IDS.reduce((s, id) => s + state.population.training[id], 0) / PROFESSION_IDS.length;
-  const idle = freeCitizens(state) / pop;
-  const work = trainingAvg * 1.2 - state.economy.unpaid * 12 - (idle > 0.35 && pop > 15 ? 3 : 0);
-  add('work', 'Arbeit', work, state.economy.unpaid > 0.05 ? 'Löhne werden nicht vollständig gezahlt' : idle > 0.35 && pop > 15 ? 'Viele Bewohner ohne Arbeit' : 'Ausbildung verbessert die Arbeit');
+  const idle = jobless(state) / pop;
+  const work = trainingAvg * 1.2 - state.economy.unpaid * 12 - (idle > HAPPINESS.idleShare && pop > 15 ? 3 : 0);
+  add('work', 'Arbeit', work, state.economy.unpaid > 0.05 ? 'Löhne werden nicht vollständig gezahlt' : idle > HAPPINESS.idleShare && pop > 15 ? 'Viele freie Bürger trotz offener Stellen' : 'Ausbildung verbessert die Arbeit');
 
   const beauty = beautyBonus(state);
   if (beauty > 0) parts.push({ id: 'beauty', label: 'Schönheit', value: beauty, hint: 'Dekorationen im Königreich' });
@@ -95,6 +95,9 @@ export function happinessBreakdown(state: GameState): HappinessPart[] {
   if (flat !== 0) parts.push({ id: 'bonus', label: 'Besondere Umstände', value: flat, hint: 'Forschung, Feste, Ereignisse und Boni' });
   return parts;
 }
+
+/** Freie Bürger, für die es offene Stellen gibt. Darüber hinaus leben sie von eigenem Handwerk und zahlen nur Steuern. */
+export const jobless = (state: GameState): number => Math.min(freeCitizens(state), Math.max(0, derived(state).slots - derived(state).assigned));
 
 export const happinessTarget = (state: GameState): number =>
   clamp(happinessBreakdown(state).reduce((s, p) => s + p.value, 0), 0, 100);

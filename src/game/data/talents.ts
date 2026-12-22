@@ -8,7 +8,7 @@ const t = (
 
 export const TALENT_BRANCH_NAMES: Record<TalentBranch, string> = { diligence: 'Fleiß', prosperity: 'Wohlstand', wisdom: 'Weisheit' };
 export const TALENT_BRANCH_TEXTS: Record<TalentBranch, string> = {
-  diligence: 'Für Herrscher, die selbst mit anpacken: stärkeres Sammeln, Volltreffer und Fleißrausch.',
+  diligence: 'Für Herrscher, die selbst mit anpacken: stärkeres Sammeln, Glückstreffer und Fleißrausch.',
   prosperity: 'Für Baumeister und Krämer: mehr Ertrag, größere Lager, bessere Geschäfte.',
   wisdom: 'Für Denker und Diplomaten: schnelle Forschung, treues Volk und ein Erbe, das bleibt.',
 };
@@ -19,11 +19,11 @@ export const TALENTS: readonly TalentDef[] = [
   t('diligence', 'strong_hands', 'Kräftige Hände', 0, 5, [e('gather.all', 0.15)],
     'Schwielen sind der Schmuck der Tüchtigen. Alles, was du selbst sammelst, bringt mehr ein.'),
   t('diligence', 'keen_eye', 'Geübter Blick', 1, 5, [e('gather.crit', 0.02)],
-    'Du siehst die Maserung im Holz und den Riss im Stein. Volltreffer gelingen häufiger.', 'strong_hands'),
+    'Du siehst die Maserung im Holz und den Riss im Stein. Glückstreffer gelingen häufiger.', 'strong_hands'),
   t('diligence', 'wood_and_stone', 'Axt und Hacke', 1, 4, [e('gather.wood', 0.2), e('gather.stone', 0.2), e('gather.clay', 0.2)],
     'Die groben Arbeiten liegen dir. Holz, Stein und Lehm gehen dir leichter von der Hand.', 'strong_hands'),
   t('diligence', 'master_strike', 'Meisterschlag', 2, 5, [e('gather.critPower', 0.2)],
-    'Ein einziger Hieb, genau am richtigen Punkt. Volltreffer fallen gewaltiger aus.', 'keen_eye'),
+    'Ein einziger Hieb, genau am richtigen Punkt. Glückstreffer fallen gewaltiger aus.', 'keen_eye'),
   t('diligence', 'golden_touch', 'Goldenes Händchen', 2, 4, [e('gather.gold', 0.25), e('gather.food', 0.2), e('gather.fiber', 0.2)],
     'Niemand kassiert so freundlich wie du. Abgaben, Beeren und Flachs füllen den Korb schneller.', 'wood_and_stone'),
   t('diligence', 'burning_zeal', 'Flammender Eifer', 3, 5, [e('gather.rush', 0.1)],

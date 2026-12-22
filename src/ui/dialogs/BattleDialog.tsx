@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { TROOP_IDS, TROOP_MAP } from '../../game/data/troops';
 import type { BattleReport, TroopId } from '../../game/types';
-import { act, openScreen, useGame } from '../../store';
+import { act, audio, openScreen, useGame } from '../../store';
 import { long } from '../../utils/format';
 import { Button, CostList, Dialog, Icon } from '../kit';
 import { BattleScene, type BattleCast } from '../map/BattleScene';
@@ -29,6 +29,11 @@ function Report({ report, battle, raid, onClose }: { report: BattleReport; battl
   const [skip, setSkip] = useState(false);
   const [over, setOver] = useState(false);
   useEffect(() => { act((s) => markReportRead(s, report.id), { silent: true }); }, [report.id]);
+  const finish = () => {
+    setOver(true);
+    audio.play(report.victory ? 'battle_win' : 'battle_lose');
+    audio.haptic('heavy');
+  };
   const losses = TROOP_IDS.filter((id) => (report.losses[id] ?? 0) > 0);
   // Bei vollem Lager kommt nicht jede Ware an
   const loot = Object.fromEntries(Object.entries(report.gains).filter(([, n]) => n > 0)), looted = Object.keys(loot).length > 0;
@@ -37,7 +42,7 @@ function Report({ report, battle, raid, onClose }: { report: BattleReport; battl
     <Dialog onClose={() => (over ? onClose() : setSkip(true))}
       hero={(
         <div className={css.battleBox} onClick={() => setSkip(true)}>
-          <BattleScene battle={battle} skip={skip} onEnd={() => setOver(true)} label={`Schlachtbild: ${report.title}`} />
+          <BattleScene battle={battle} skip={skip} onEnd={finish} label={`Schlachtbild: ${report.title}`} />
           {over && <span className={css.verdict} data-won={report.victory}><Icon name={report.victory ? 'ui:trophy' : 'ui:shield'} size={24} />{title}</span>}
         </div>
       )}

@@ -13,7 +13,7 @@ export const FACTOR_NAMES: Record<HappinessFactorId, string> = {
 };
 
 /** Art der Zahl: Prozent, flache Punkte, Schalter; `inverse` = weniger ist besser. */
-interface ModInfo { label: string; kind?: 'flat' | 'hours' | 'switch'; inverse?: boolean }
+interface ModInfo { label: string; kind?: 'flat' | 'hours' | 'switch'; inverse?: boolean; /** Bezeichnung bei genau 1. */ one?: string }
 
 const FIXED: Record<string, ModInfo> = {
   'prod.all': { label: 'Produktion' },
@@ -29,13 +29,13 @@ const FIXED: Record<string, ModInfo> = {
   'trade.sell': { label: 'Verkaufspreise' },
   'trade.buy': { label: 'Rabatt beim Einkauf' },
   'trade.capacity': { label: 'Handelskapazität' },
-  'trade.routes': { label: 'Handelsrouten', kind: 'flat' },
+  'trade.routes': { label: 'Handelsrouten', one: 'Handelsroute', kind: 'flat' },
   'research.speed': { label: 'Forschungstempo' },
   'research.cost': { label: 'Forschungskosten', inverse: true },
-  'research.queue': { label: 'Forschungsplätze', kind: 'flat' },
+  'research.queue': { label: 'Forschungsplätze', one: 'Forschungsplatz', kind: 'flat' },
   'build.speed': { label: 'Bautempo' },
   'build.cost': { label: 'Baukosten', inverse: true },
-  'build.slots': { label: 'Bautrupps', kind: 'flat' },
+  'build.slots': { label: 'Bautrupps', one: 'Bautrupp', kind: 'flat' },
   'gather.all': { label: 'Sammelertrag' },
   'gather.crit': { label: 'Chance auf Glückstreffer' },
   'gather.critPower': { label: 'Stärke der Glückstreffer' },
@@ -76,7 +76,7 @@ export function modInfo(key: ModKey): ModInfo {
   }
 }
 
-/** Deutscher Klartext, z. B. „+10 % Produktion“, „+1 Bautrupps“. `scale` multipliziert den Wert (Stufen, Ränge). */
+/** Deutscher Klartext, z. B. „+10 % Produktion“, „+1 Bautrupp“. `scale` multipliziert den Wert (Stufen, Ränge). */
 export function effectText(effect: Effect, scale = 1): string {
   const info = modInfo(effect.mod);
   const value = effect.add * scale;
@@ -84,7 +84,7 @@ export function effectText(effect: Effect, scale = 1): string {
   const sign = value >= 0 ? '+' : '−';
   const amount = Math.abs(value).toLocaleString('de-DE', { maximumFractionDigits: 1 });
   if (info.kind === 'hours') return `${sign}${amount} h ${info.label}`;
-  if (info.kind === 'flat') return `${sign}${amount} ${info.label}`;
+  if (info.kind === 'flat') return `${sign}${amount} ${Math.abs(value) === 1 && info.one ? info.one : info.label}`;
   return `${signedPercent(value, Math.abs(value) < 0.1 ? 1 : 0)} ${info.label}`;
 }
 

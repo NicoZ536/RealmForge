@@ -1,9 +1,13 @@
-import { Component, useEffect, type ErrorInfo, type ReactNode } from 'react';
+import { Component, lazy, Suspense, useEffect, type ErrorInfo, type ReactNode } from 'react';
 import { audio, session, useSession, useSettings } from '../store';
 import { Button, Icon, ProgressBar } from './kit';
 import { MainMenu } from './menu/MainMenu';
-import { GameShell } from './shell/GameShell';
 import { Toasts } from './shell/Toasts';
+
+// Eigenes Paket: Das Menü steht sofort, das Spiel lädt währenddessen nach.
+const shell = import('./shell/GameShell');
+shell.catch(() => undefined);
+const GameShell = lazy(() => shell.then((m) => ({ default: m.GameShell })));
 
 /** Fängt Darstellungsfehler ab, damit ein einzelner Fehler nie das Spiel beendet. */
 class Guard extends Component<{ children: ReactNode }, { failed: boolean }> {
@@ -56,7 +60,7 @@ export function App() {
     <>
       <div className="stage" data-phase={phase}>
         <Guard key={phase}>
-          {phase === 'playing' ? <GameShell /> : phase === 'menu' ? <MainMenu /> : <Loading />}
+          {phase === 'playing' ? <Suspense fallback={<Loading />}><GameShell /></Suspense> : phase === 'menu' ? <MainMenu /> : <Loading />}
           <Toasts />
         </Guard>
       </div>

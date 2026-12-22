@@ -37,19 +37,20 @@ export function researchBlocker(state: GameState, id: string): string | null {
 export function startResearch(state: GameState, id: string): ActionResult {
   const blocker = researchBlocker(state, id);
   if (blocker) return fail(blocker);
-  spend(state, techCost(state, id));
-  state.research.queue.push({ tech: id, progress: 0 });
+  const paid = techCost(state, id);
+  spend(state, paid);
+  state.research.queue.push({ tech: id, progress: 0, paid });
   return { ok: true, value: undefined };
 }
 
 export function cancelResearch(state: GameState, id: string): ActionResult {
-  const index = state.research.queue.findIndex((q) => q.tech === id);
-  if (index < 0) return fail('Keine laufende Forschung');
+  const entry = state.research.queue.find((q) => q.tech === id);
+  if (!entry) return fail('Keine laufende Forschung');
   // Technologien, die auf dieser aufbauen, werden mit abgebrochen.
   const dependents = state.research.queue.filter((q) => TECH_MAP[q.tech]?.prereqs.includes(id));
   for (const q of dependents) cancelResearch(state, q.tech);
   state.research.queue = state.research.queue.filter((q) => q.tech !== id);
-  gainAll(state, techCost(state, id));
+  gainAll(state, entry.paid ?? techCost(state, id));
   return { ok: true, value: undefined };
 }
 

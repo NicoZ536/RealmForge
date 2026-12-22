@@ -63,6 +63,6 @@ export function grantReward(state: GameState, reward: Reward): { resources: Cost
 export function rewardText(cost: Cost): string {
   return (Object.entries(cost) as [ResourceId, number][])
     .filter(([, amount]) => amount >= 0.5)
-    .map(([res, amount]) => `${Math.round(amount)} ${RESOURCE_MAP[res].name}`)
+    .map(([res, amount]) => `${Math.round(amount).toLocaleString('de-DE')} ${RESOURCE_MAP[res].name}`)
     .join(', ');
 }

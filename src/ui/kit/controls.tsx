@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, type ButtonHTMLAttributes, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, type ButtonHTMLAttributes, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { Icon } from './Icon';
 
 export type ButtonVariant = 'default' | 'primary' | 'gold' | 'danger' | 'wood';
@@ -48,43 +48,59 @@ export function ActionButton({ blocker, ...props }: ButtonProps & { blocker: str
   );
 }
 
+const HOLD_MS = 380;
+
+/**
+ * Antippen und Gedrückthalten für Zähler: Ein Schritt zählt erst beim Loslassen, damit Scrollen mit dem Finger auf dem
+ * Knopf nichts verändert. Halten wiederholt immer schneller. Ergebnis: Ereignisse für den Knopf der jeweiligen Richtung.
+ */
+export function useHold(step: (dir: 1 | -1) => void) {
+  const latest = useRef(step);
+  useEffect(() => { latest.current = step; });
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const held = useRef(false);
+  const stop = useCallback(() => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
+  }, []);
+  useEffect(() => stop, [stop]);
+  const start = (dir: 1 | -1) => {
+    stop();
+    held.current = false;
+    let delay = 200;
+    const repeat = () => {
+      held.current = true;
+      latest.current(dir);
+      delay = Math.max(45, delay * 0.82);
+      timer.current = setTimeout(repeat, delay);
+    };
+    timer.current = setTimeout(repeat, HOLD_MS);
+  };
+  return (dir: 1 | -1) => ({
+    onPointerDown: (e: ReactPointerEvent) => { if (e.button === 0) start(dir); },
+    onPointerUp: stop, onPointerLeave: stop, onPointerCancel: stop,
+    // Nach einer Wiederholung folgt noch ein click: der zählt nicht mehr.
+    onClick: () => {
+      if (!held.current) latest.current(dir);
+      held.current = false;
+    },
+  });
+}
+
 /** Minus/Plus mit Wiederholung bei gedrücktem Finger. */
 export function Stepper({ value, min = 0, max, step = 1, onChange, label, format }: {
   value: number; min?: number; max: number; step?: number; onChange: (next: number) => void; label: string; format?: (v: number) => ReactNode;
 }) {
   const latest = useRef({ value, min, max, step, onChange });
   useEffect(() => { latest.current = { value, min, max, step, onChange }; });
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const stop = useCallback(() => {
-    if (timer.current) clearTimeout(timer.current);
-    timer.current = null;
-  }, []);
-  useEffect(() => stop, [stop]);
-
   const change = (dir: 1 | -1) => {
     const p = latest.current;
     const next = Math.min(p.max, Math.max(p.min, p.value + dir * p.step));
     if (next !== p.value) p.onChange(next);
   };
-  const hold = (dir: 1 | -1) => {
-    stop();
-    change(dir);
-    let delay = 380;
-    const repeat = () => {
-      change(dir);
-      delay = Math.max(45, delay * 0.78);
-      timer.current = setTimeout(repeat, delay);
-    };
-    timer.current = setTimeout(repeat, delay);
-  };
+  const press = useHold(change);
   const button = (dir: 1 | -1, icon: string, text: string, disabled: boolean) => (
-    <IconButton
-      icon={icon} label={`${label}: ${text}`} disabled={disabled}
-      onPointerDown={(e) => { if (e.button === 0) hold(dir); }}
-      onPointerUp={stop} onPointerLeave={stop} onPointerCancel={stop}
-      // Tastatur und Screenreader lösen nur click ohne Zeigerereignis aus.
-      onClick={(e) => { if (e.detail === 0) change(dir); }}
-    />
+    <IconButton icon={icon} label={`${label}: ${text}`} disabled={disabled} {...press(dir)} />
   );
   return (
     <span className="k-stepper" role="group" aria-label={label}>

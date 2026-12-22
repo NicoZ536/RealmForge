@@ -1,6 +1,6 @@
 import { POPULATION } from '../../game/data/balance';
 import { RESOURCE_MAP } from '../../game/data/resources';
-import { happinessTarget } from '../../game/systems/population';
+import { happinessTarget, jobless } from '../../game/systems/population';
 import type { GameState } from '../../game/types';
 import { openSheet, setTab } from '../../store';
 import { duration, percent, rate, short } from '../../utils/format';
@@ -32,6 +32,7 @@ function Residents({ state }: { state: GameState }) {
   const c = composition(state);
   const g = growth(state);
   const width = Math.max(c.cap, c.total);
+  const waiting = jobless(state);
   const parts = [
     { id: 'workers', label: 'Arbeiter', n: c.workers }, { id: 'troops', label: 'Krieger', n: c.troops },
     { id: 'free', label: 'Frei', n: c.free }, { id: 'vacant', label: 'Freie Betten', n: c.vacant },
@@ -50,7 +51,8 @@ function Residents({ state }: { state: GameState }) {
       <ul className={s.legend}>
         {parts.map((p) => <li key={p.id}><i data-part={p.id} />{p.label} <b>{short(p.n)}</b></li>)}
       </ul>
-      {c.free > 0 && <button type="button" className={s.link} onClick={() => setTab('population', 'workers')}>{people(c.free)} {c.free === 1 ? 'wartet' : 'warten'} auf Arbeit<Icon name="ui:arrow-right" size={20} /></button>}
+      {c.free > 0 && waiting === 0 && <p className={s.note}>Alle Stellen sind besetzt. {people(c.free)} {c.free === 1 ? 'steht' : 'stehen'} für neue Betriebe und das Heer bereit.</p>}
+      {waiting > 0 && <button type="button" className={s.link} onClick={() => setTab('population', 'workers')}>{people(waiting)} {waiting === 1 ? 'kann' : 'können'} eine offene Stelle antreten<Icon name="ui:arrow-right" size={20} /></button>}
       <h3 className={s.sub}>
         {g.headline}
         {g.next !== null && <small>{g.perMinute > 0 ? 'nächste Ankunft' : 'nächster Abschied'} in {duration(g.next)}</small>}

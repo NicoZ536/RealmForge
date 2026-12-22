@@ -7,7 +7,7 @@ import { computeRates } from '../../game/engine/rates';
 import { scaled, slotsOf, staffing } from '../../game/engine/staffing';
 import { countType, isUnlocked, maxCountOf, upgradeBlocker } from '../../game/systems/buildings';
 import { taxIncome } from '../../game/systems/economy';
-import { diet, freeCitizens } from '../../game/systems/population';
+import { diet, freeCitizens, jobless } from '../../game/systems/population';
 import type { Building, BuildingCategory, BuildingDef, BuildingTypeId, GameState, HappinessFactorId, ResourceId, TaxLevel } from '../../game/types';
 import { rate } from '../../utils/format';
 import { ageName, type Factor } from './insight';
@@ -161,12 +161,12 @@ function workLevers(state: GameState, left: number): Lever[] {
   const { unpaid } = state.economy;
   if (unpaid > 0.05) out.push({ id: 'wages', icon: 'res:gold', text: 'Löhne wieder voll zahlen', detail: `${Math.round(unpaid * 100)} % der Löhne stehen aus`, gain: Math.min(left, unpaid * 12), action: { kind: 'economy' } });
   const pop = state.population.total;
-  const free = freeCitizens(state);
-  if (pop > 15 && free / pop > 0.35) {
-    const target = Math.ceil(free - pop * 0.35);
+  const open = jobless(state);
+  if (pop > 15 && open / pop > HAPPINESS.idleShare) {
+    const target = Math.ceil(open - pop * HAPPINESS.idleShare);
     out.push({
-      id: 'idle', icon: 'ui:population', text: `${n(target)} Bürgern Arbeit geben`, detail: 'Mehr als ein Drittel des Volkes ist ohne Beschäftigung', gain: Math.min(left, 3),
-      action: derived(state).slots > derived(state).assigned ? { kind: 'workers' } : { kind: 'build', category: 'production' },
+      id: 'idle', icon: 'ui:population', text: `${n(target)} Bürgern Arbeit geben`, detail: 'Viele sind frei, obwohl Betriebe Hände suchen', gain: Math.min(left, 3),
+      action: { kind: 'workers' },
     });
   }
   if (state.age >= 2) out.push({ id: 'training', icon: 'ui:upgrade', text: 'Berufe ausbilden', detail: 'Jede Stufe hebt die Arbeit ein wenig', action: { kind: 'professions' } });

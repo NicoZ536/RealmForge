@@ -1,6 +1,5 @@
-import { derived } from '../../game/engine/derived';
 import type { GameState } from '../../game/types';
-import { freeCitizens } from '../../game/systems/population';
+import { jobless } from '../../game/systems/population';
 import { claimableCount } from '../../game/systems/quests';
 import { openScreen, closeAllSheets, useGame, useUi, type ScreenId } from '../../store';
 import { Icon } from '../kit';
@@ -16,12 +15,11 @@ const FULL_NAMES: Record<ScreenId, string> = { kingdom: 'Königreich', economy: 
 
 /** Zahl der Dinge, die auf dem jeweiligen Bildschirm auf den Spieler warten. */
 function badges(state: GameState): Record<ScreenId, number> {
-  const d = derived(state);
   const hasLibrary = state.buildings.some((b) => b.type === 'library' && b.level > 0);
   return {
     kingdom: claimableCount(state) + state.events.pending.length,
     economy: 0,
-    population: Math.min(freeCitizens(state), Math.max(0, d.slots - d.assigned)),
+    population: jobless(state),
     research: state.talentPoints + (hasLibrary && state.research.queue.length === 0 ? 1 : 0),
     map: state.military.reports.filter((r) => !r.read).length,
   };

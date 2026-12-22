@@ -61,9 +61,9 @@ export function requirementText(r: Requirement): string {
   const simple: Record<string, string> = {
     age: `Zeitalter: ${AGES[min]?.name ?? min}`, level: `Königreichslevel ${n}`, pop: `${n} Einwohner`, popCap: `Wohnraum für ${n}`,
     happiness: `Zufriedenheit ${n}`, security: `Sicherheit ${n}`, gold: `${n} Gold`, 'building.total': `${n} Gebäude`,
-    'tech.total': `${n} Technologien`, 'region.claimed': min === 1 ? '1 erschlossene Region' : `${n} erschlossene Regionen`,
-    'kingdom.treaties': `${n} Handelsverträge`, 'kingdom.alliances': `${n} Bündnisse`, 'army.power': `Heeresstärke ${n}`,
-    'army.size': `${n} Soldaten`, 'wonder.stages': `${n} Weltwunder-Etappen`, 'prestige.count': `${n} Dynastiewechsel`,
+    'tech.total': min === 1 ? '1 Technologie' : `${n} Technologien`, 'region.claimed': min === 1 ? '1 erschlossene Region' : `${n} erschlossene Regionen`,
+    'kingdom.treaties': min === 1 ? '1 Handelsvertrag' : `${n} Handelsverträge`, 'kingdom.alliances': min === 1 ? '1 Bündnis' : `${n} Bündnisse`, 'army.power': `Heeresstärke ${n}`,
+    'army.size': min === 1 ? '1 Soldat' : `${n} Soldaten`, 'wonder.stages': min === 1 ? '1 Weltwunder-Etappe' : `${n} Weltwunder-Etappen`, 'prestige.count': `${n} Dynastiewechsel`,
     'prestige.points': `${n} Vermächtnispunkte`, 'counter.traded.gold': `${n} Gold Handelsumsatz`,
   };
   if (simple[key]) return simple[key];
@@ -77,7 +77,7 @@ export function requirementText(r: Requirement): string {
   if (key.startsWith('region.challenge.')) return `Herausforderung: ${REGION_MAP[id as RegionId].challenge.name}`;
   if (key.startsWith('region.')) return `${REGION_MAP[id as RegionId].name} ${min >= 2 ? 'erschlossen' : 'entdeckt'}`;
   if (key.startsWith('kingdom.relation.')) return `Beziehung ${n} zu ${KINGDOM_MAP[id as KingdomId].name}`;
-  if (key.startsWith('wonder.')) return `${WONDER_MAP[id as WonderId].name}: ${n} Etappen`;
+  if (key.startsWith('wonder.')) return `${WONDER_MAP[id as WonderId].name}: ${n} ${min === 1 ? 'Etappe' : 'Etappen'}`;
   if (key.startsWith('counter.produced.')) return `${n} ${RESOURCE_MAP[id as ResourceId].name} hergestellt`;
   return `${key}: ${n}`;
 }
